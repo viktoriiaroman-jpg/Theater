@@ -21,7 +21,7 @@ namespace Theater
                 switch (choice)
                 {
                     case "1": ShowAbout(); Pause(); break;
-                    case "2": ShowTicketCostTable(); Pause(); break;
+                    case "2": HandleTabulation(); Pause(); break;
                     case "3": ShowSalesTable(); Pause(); break;
                     case "0": running = false; break;
                     default: Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз."); Pause(); break;
@@ -57,20 +57,32 @@ namespace Theater
             Console.WriteLine("8. int продано_квитків — кількість реалізованих квитків");
         }
 
-        static void ShowTicketCostTable()
+        static double CalculateTicketPrice(double basePrice, double coefficient)
         {
-            double basePrice = 250.0;
-            double from = 1.0;
-            double to = 3.0;
-            double step = 0.25;
+            return basePrice * coefficient;
+        }
 
+        static void HandleTabulation()
+        {
+            ShowTicketCostTable(1.0, 3.0, 0.25);
+        }
+
+        static void ShowTicketCostTable(double from, double to, double step)
+        {
+            if (step <= 0 || from > to)
+            {
+                Console.WriteLine("Некоректні межі або крок для табулювання.");
+                return;
+            }
+
+            double basePrice = 250.0;
             Console.WriteLine($"Табулювання вартості квитка (базова ціна: {basePrice:F2} грн)");
             Console.WriteLine($"{"Коефіцієнт",12} | {"Ціна квитка",14} | {"Збір (5%)",12}");
             Console.WriteLine(new string('-', 44));
 
             for (double coef = from; coef <= to + 1e-9; coef += step)
             {
-                double finalPrice = basePrice * coef;
+                double finalPrice = CalculateTicketPrice(basePrice, coef);
                 double serviceFee = finalPrice * 0.05;
                 Console.WriteLine($"{coef,12:F2} | {finalPrice,14:F2} | {serviceFee,12:F2}");
             }
