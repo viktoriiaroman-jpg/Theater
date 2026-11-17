@@ -31,7 +31,7 @@ namespace Theater
                         Pause();
                         break;
                     case "2":
-                        Console.WriteLine("Поки не зроблено.");
+                        ShowTicketCostTable();
                         Pause();
                         break;
                     case "3":
@@ -50,7 +50,6 @@ namespace Theater
             }
         }
 
-        // Пункт 1: Довідка про тему, сутності та поля
         static void ShowAbout()
         {
             Console.WriteLine("Тема проєкту: 24. Театр");
@@ -67,7 +66,25 @@ namespace Theater
             Console.WriteLine("8. int продано_квитків — кількість реалізованих квитків");
         }
 
-        // Пауза та очищення екрана перед поверненням у меню
+        static void ShowTicketCostTable()
+        {
+            double basePrice = 250.0; 
+            double from = 1.0;       
+            double to = 3.0;          
+            double step = 0.25;     
+
+            Console.WriteLine($"Табулювання вартості квитка (базова ціна: {basePrice:F2} грн)");
+            Console.WriteLine($"{"Коефіцієнт",12} | {"Ціна квитка",14} | {"Збір (5%)",12}");
+            Console.WriteLine(new string('-', 44));
+
+            for (double coef = from; coef <= to + 1e-9; coef += step)
+            {
+                double finalPrice = basePrice * coef;
+                double serviceFee = finalPrice * 0.05;
+                Console.WriteLine($"{coef,12:F2} | {finalPrice,14:F2} | {serviceFee,12:F2}");
+            }
+        }
+
         static void Pause()
         {
             Console.WriteLine("\nНатисніть будь-яку клавішу для повернення в меню...");
