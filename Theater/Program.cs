@@ -55,6 +55,20 @@ namespace Theater
                         Pause();
                         break;
 
+                    case "6":
+                        if (count == 0)
+                        {
+                            Console.WriteLine("Список порожній, видаляти нічого.");
+                        }
+                        else
+                        {
+                            PrintPricesTable(ticketPrices, count);
+                            int userNumber = ReadInt($"Введіть номер запису для видалення (від 1 до {count}): ", 1, count);
+                            RemoveAt(ticketPrices, ref count, userNumber - 1);
+                        }
+                        Pause();
+                        break;
+
                     case "7":
                         ShowStatistics(ticketPrices, count);
                         Pause();
@@ -96,6 +110,7 @@ namespace Theater
             Console.WriteLine("--- Робота з масивом цін квитків (Лабораторна №9) ---");
             Console.WriteLine("4 — додати вартість квитка");
             Console.WriteLine("5 — показати таблицю введених цін");
+            Console.WriteLine("6 — видалити запис за номером");
             Console.WriteLine("7 — показати статистику (сума, середня та найдорожчий квиток)");
             Console.WriteLine("8 — заповнити декілька цін підряд (перевірка ref-лічильника)");
             Console.WriteLine("9 — дослід: значимий тип vs посилальний тип");
@@ -145,6 +160,26 @@ namespace Theater
             {
                 Console.WriteLine($"{i + 1,5} | {values[i],18:F2}");
             }
+        }
+
+        static void RemoveAt(double[] values, ref int count, int index)
+        {
+            if (index < 0 || index >= count)
+            {
+                Console.WriteLine("Помилка: некоректний номер елемента для видалення.");
+                return;
+            }
+
+            double removedValue = values[index];
+
+            for (int i = index; i < count - 1; i++)
+            {
+                values[i] = values[i + 1];
+            }
+
+            values[count - 1] = 0;
+            count--;
+            Console.WriteLine($"Запис №{index + 1} ({removedValue:F2} грн) видалено. Залишилось записів: {count}");
         }
 
         static void CalculateStatistics(double[] values, int count, out double sum, out double average)
