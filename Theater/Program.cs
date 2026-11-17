@@ -35,7 +35,7 @@ namespace Theater
                         Pause();
                         break;
                     case "3":
-                        Console.WriteLine("Поки не зроблено.");
+                        ShowSalesTable();
                         Pause();
                         break;
                     case "0":
@@ -49,7 +49,7 @@ namespace Theater
                 }
             }
         }
-
+        //case 1
         static void ShowAbout()
         {
             Console.WriteLine("Тема проєкту: 24. Театр");
@@ -65,7 +65,7 @@ namespace Theater
             Console.WriteLine("7. double ціна_квитка — базова вартість одного квитка");
             Console.WriteLine("8. int продано_квитків — кількість реалізованих квитків");
         }
-
+        //case 2
         static void ShowTicketCostTable()
         {
             double basePrice = 250.0; 
@@ -83,6 +83,62 @@ namespace Theater
                 double serviceFee = finalPrice * 0.05;
                 Console.WriteLine($"{coef,12:F2} | {finalPrice,14:F2} | {serviceFee,12:F2}");
             }
+        }
+        //case 3
+        static void ShowSalesTable()
+        {
+            Console.Write("Введіть кількість секторів залу (рядків, наприклад 5): ");
+            if (!int.TryParse(Console.ReadLine(), out int rows) || rows <= 0)
+            {
+                Console.WriteLine("Помилка: кількість рядків має бути цілим додатним числом.");
+                return;
+            }
+
+            Console.Write("Введіть кількість днів показу (стовпців, наприклад 7): ");
+            if (!int.TryParse(Console.ReadLine(), out int cols) || cols <= 0)
+            {
+                Console.WriteLine("Помилка: кількість стовпців має бути цілим додатним числом.");
+                return;
+            }
+
+            Console.WriteLine("\nКількість проданих квитків за секторами (рядки) та днями показу (стовпці):\n");
+
+            int[] colTotals = new int[cols];
+            int grandTotal = 0;
+
+            Console.Write($"{"Сектор \\ День",-15}");
+            for (int col = 1; col <= cols; col++)
+            {
+                Console.Write($"{$"День {col}",9}");
+            }
+            Console.WriteLine($"{"Разом",10}");
+            Console.WriteLine(new string('-', 15 + cols * 9 + 10));
+
+            for (int row = 1; row <= rows; row++)
+            {
+                int rowTotal = 0; 
+                Console.Write($"{$"Сектор {row}",-15}");
+
+                for (int col = 1; col <= cols; col++)
+                {
+                    int ticketsSold = (row * 5) + (col * 3);
+                    rowTotal += ticketsSold;
+                    colTotals[col - 1] += ticketsSold;
+
+                    Console.Write($"{ticketsSold,9}");
+                }
+
+                grandTotal += rowTotal;
+                Console.WriteLine($"{rowTotal,10}");
+            }
+
+            Console.WriteLine(new string('-', 15 + cols * 9 + 10));
+            Console.Write($"{"Всього за день",-15}");
+            for (int col = 0; col < cols; col++)
+            {
+                Console.Write($"{colTotals[col],9}");
+            }
+            Console.WriteLine($"{grandTotal,10}");
         }
 
         static void Pause()
