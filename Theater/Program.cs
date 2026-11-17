@@ -14,42 +14,33 @@ namespace Theater
 
             while (running)
             {
-                Console.WriteLine("=== Театр ===");
-                Console.WriteLine("1 — довідка про програму та сутність");
-                Console.WriteLine("2 — таблиця вартості квитків (табулювання)");
-                Console.WriteLine("3 — таблиця продажів квитків за рядами та днями тижня");
-                Console.WriteLine("0 — вихід");
-                Console.Write("Ваш вибір: ");
-
+                ShowMenu();
                 string choice = Console.ReadLine();
                 Console.WriteLine();
 
                 switch (choice)
                 {
-                    case "1":
-                        ShowAbout();
-                        Pause();
-                        break;
-                    case "2":
-                        ShowTicketCostTable();
-                        Pause();
-                        break;
-                    case "3":
-                        ShowSalesTable();
-                        Pause();
-                        break;
-                    case "0":
-                        running = false;
-                        Console.WriteLine("Роботу завершено. До побачення!");
-                        break;
-                    default:
-                        Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз.");
-                        Pause();
-                        break;
+                    case "1": ShowAbout(); Pause(); break;
+                    case "2": ShowTicketCostTable(); Pause(); break;
+                    case "3": ShowSalesTable(); Pause(); break;
+                    case "0": running = false; break;
+                    default: Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз."); Pause(); break;
                 }
             }
+
+            Console.WriteLine("Роботу завершено. До побачення!");
         }
-        //case 1
+
+        static void ShowMenu()
+        {
+            Console.WriteLine("=== Театр ===");
+            Console.WriteLine("1 — довідка про програму та сутність");
+            Console.WriteLine("2 — таблиця вартості квитків (табулювання)");
+            Console.WriteLine("3 — таблиця продажів квитків за рядами та днями тижня");
+            Console.WriteLine("0 — вихід");
+            Console.Write("Ваш вибір: ");
+        }
+
         static void ShowAbout()
         {
             Console.WriteLine("Тема проєкту: 24. Театр");
@@ -65,13 +56,13 @@ namespace Theater
             Console.WriteLine("7. double ціна_квитка — базова вартість одного квитка");
             Console.WriteLine("8. int продано_квитків — кількість реалізованих квитків");
         }
-        //case 2
+
         static void ShowTicketCostTable()
         {
-            double basePrice = 250.0; 
-            double from = 1.0;       
-            double to = 3.0;          
-            double step = 0.25;     
+            double basePrice = 250.0;
+            double from = 1.0;
+            double to = 3.0;
+            double step = 0.25;
 
             Console.WriteLine($"Табулювання вартості квитка (базова ціна: {basePrice:F2} грн)");
             Console.WriteLine($"{"Коефіцієнт",12} | {"Ціна квитка",14} | {"Збір (5%)",12}");
@@ -84,7 +75,7 @@ namespace Theater
                 Console.WriteLine($"{coef,12:F2} | {finalPrice,14:F2} | {serviceFee,12:F2}");
             }
         }
-        //case 3
+
         static void ShowSalesTable()
         {
             Console.Write("Введіть кількість секторів залу (рядків, наприклад 5): ");
@@ -116,7 +107,7 @@ namespace Theater
 
             for (int row = 1; row <= rows; row++)
             {
-                int rowTotal = 0; 
+                int rowTotal = 0;
                 Console.Write($"{$"Сектор {row}",-15}");
 
                 for (int col = 1; col <= cols; col++)
