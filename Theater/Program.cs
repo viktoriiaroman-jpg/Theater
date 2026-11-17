@@ -10,6 +10,10 @@ namespace Theater
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
 
+            const int Capacity = 100;
+            double[] ticketPrices = new double[Capacity];
+            int count = 0;
+
             bool running = true;
 
             while (running)
@@ -20,11 +24,77 @@ namespace Theater
 
                 switch (choice)
                 {
-                    case "1": ShowAbout(); Pause(); break;
-                    case "2": HandleTabulation(); Pause(); break;
-                    case "3": ShowSalesTable(); Pause(); break;
-                    case "0": running = false; break;
-                    default: Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз."); Pause(); break;
+                    case "1":
+                        ShowAbout();
+                        Pause();
+                        break;
+
+                    case "2":
+                        HandleTabulation();
+                        Pause();
+                        break;
+
+                    case "3":
+                        ShowSalesTable();
+                        Pause();
+                        break;
+
+                    case "4":
+                        double newPrice = ReadDouble("Введіть вартість квитка (від 10 до 10000 грн): ", 10, 10000);
+                        int countBefore = count;
+                        AddValue(ticketPrices, ref count, newPrice, Capacity);
+                        if (count > countBefore)
+                        {
+                            Console.WriteLine($"Успішно додано! Поточна кількість записів у Main: {count}");
+                        }
+                        Pause();
+                        break;
+
+                    case "5":
+                        PrintPricesTable(ticketPrices, count);
+                        Pause();
+                        break;
+
+                    case "6":
+                        if (count == 0)
+                        {
+                            Console.WriteLine("Список порожній, видаляти нічого.");
+                        }
+                        else
+                        {
+                            PrintPricesTable(ticketPrices, count);
+                            int userNumber = ReadInt($"Введіть номер запису для видалення (від 1 до {count}): ", 1, count);
+                            RemoveAt(ticketPrices, ref count, userNumber - 1);
+                        }
+                        Pause();
+                        break;
+
+                    case "7":
+                        ShowStatistics(ticketPrices, count);
+                        Pause();
+                        break;
+
+                    case "8":
+                        int itemsToAdd = ReadInt($"Скільки цін квитків ви хочете ввести (від 1 до {Capacity - count})? ", 1, Capacity - count);
+                        Console.WriteLine($"[До виклику методу] Лічильник count у Main = {count}");
+                        FillPricesFromInput(ticketPrices, ref count, itemsToAdd, Capacity);
+                        Console.WriteLine($"[Після виклику методу] Лічильник count у Main = {count}");
+                        Pause();
+                        break;
+
+                    case "9":
+                        RunExperiment();
+                        Pause();
+                        break;
+
+                    case "0":
+                        running = false;
+                        break;
+
+                    default:
+                        Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз.");
+                        Pause();
+                        break;
                 }
             }
 
@@ -36,9 +106,155 @@ namespace Theater
             Console.WriteLine("=== Театр ===");
             Console.WriteLine("1 — довідка про програму та сутність");
             Console.WriteLine("2 — таблиця вартості квитків (табулювання)");
-            Console.WriteLine("3 — таблиця продажів квитків за рядами та днями тижня");
+            Console.WriteLine("3 — таблиця продажів квитків за секторами та днями");
+            Console.WriteLine("--- Робота з масивом цін квитків (Лабораторна №9) ---");
+            Console.WriteLine("4 — додати вартість квитка");
+            Console.WriteLine("5 — показати таблицю введених цін");
+            Console.WriteLine("6 — видалити запис за номером");
+            Console.WriteLine("7 — показати статистику (сума, середня та найдорожчий квиток)");
+            Console.WriteLine("8 — заповнити декілька цін підряд (перевірка ref-лічильника)");
+            Console.WriteLine("9 — дослід: значимий тип vs посилальний тип");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
+        }
+
+        static void AddValue(double[] values, ref int count, double newValue, int capacity)
+        {
+            if (count >= capacity)
+            {
+                Console.WriteLine("Помилка: масив заповнений, місця більше немає.");
+                return;
+            }
+
+            values[count] = newValue;
+            count++;
+        }
+
+        static void FillPricesFromInput(double[] values, ref int count, int itemsToAdd, int capacity)
+        {
+            for (int i = 0; i < itemsToAdd; i++)
+            {
+                if (count >= capacity)
+                {
+                    Console.WriteLine("Досягнуто максимальної місткості масиву.");
+                    break;
+                }
+
+                double price = ReadDouble($"Введіть ціну квитка #{count + 1}: ", 10, 10000);
+                AddValue(values, ref count, price, capacity);
+            }
+        }
+
+        static void PrintPricesTable(double[] values, int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Список цін квитків порожній.");
+                return;
+            }
+
+            Console.WriteLine($"{"№",5} | {"Ціна квитка (грн)",18}");
+            Console.WriteLine(new string('-', 26));
+
+            for (int i = 0; i < count; i++)
+            {
+                Console.WriteLine($"{i + 1,5} | {values[i],18:F2}");
+            }
+        }
+
+        static void RemoveAt(double[] values, ref int count, int index)
+        {
+            if (index < 0 || index >= count)
+            {
+                Console.WriteLine("Помилка: некоректний номер елемента для видалення.");
+                return;
+            }
+
+            double removedValue = values[index];
+
+            for (int i = index; i < count - 1; i++)
+            {
+                values[i] = values[i + 1];
+            }
+
+            values[count - 1] = 0;
+            count--;
+            Console.WriteLine($"Запис №{index + 1} ({removedValue:F2} грн) видалено. Залишилось записів: {count}");
+        }
+
+        static void CalculateStatistics(double[] values, int count, out double sum, out double average)
+        {
+            sum = 0;
+            for (int i = 0; i < count; i++)
+            {
+                sum += values[i];
+            }
+            average = count > 0 ? sum / count : 0;
+        }
+
+        static void FindMaxPrice(double[] values, int count, out double maxValue, out int maxIndex)
+        {
+            if (count <= 0)
+            {
+                maxValue = 0;
+                maxIndex = -1;
+                return;
+            }
+
+            maxValue = values[0];
+            maxIndex = 0;
+
+            for (int i = 1; i < count; i++)
+            {
+                if (values[i] > maxValue)
+                {
+                    maxValue = values[i];
+                    maxIndex = i;
+                }
+            }
+        }
+
+        static void ShowStatistics(double[] values, int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Немає даних для розрахунку статистики (масив порожній).");
+                return;
+            }
+
+            CalculateStatistics(values, count, out double totalSum, out double avgPrice);
+            FindMaxPrice(values, count, out double maxPrice, out int maxIdx);
+
+            Console.WriteLine("=== Статистика вартості квитків ===");
+            Console.WriteLine($"Кількість квитків:   {count}");
+            Console.WriteLine($"Загальна сума:       {totalSum:F2} грн");
+            Console.WriteLine($"Середня ціна:        {avgPrice:F2} грн");
+            Console.WriteLine($"Найдорожчий квиток:  {maxPrice:F2} грн (запис №{maxIdx + 1})");
+        }
+
+        static void RunExperiment()
+        {
+            Console.WriteLine("=== Дослід: передавання значимого (int) та посилального (int[]) типів ===\n");
+
+            int ticketQuota = 50;
+            Console.WriteLine($"[int] До виклику методу:    ticketQuota = {ticketQuota}");
+            TryChangeIntByValue(ticketQuota);
+            Console.WriteLine($"[int] Після виклику методу: ticketQuota = {ticketQuota} (не змінилося, бо передалася копія)\n");
+
+            int[] sectorSeats = { 50, 70, 90 };
+            Console.WriteLine($"[int[]] До виклику методу:    sectorSeats[0] = {sectorSeats[0]}");
+            ChangeArrayElement(sectorSeats);
+            Console.WriteLine($"[int[]] Після виклику методу: sectorSeats[0] = {sectorSeats[0]} (змінилося, бо передалося посилання на масив)");
+        }
+
+        static void TryChangeIntByValue(int value)
+        {
+            value += 100;
+        }
+
+        static void ChangeArrayElement(int[] array)
+        {
+            array[0] += 100;
         }
 
         static void ShowAbout()
