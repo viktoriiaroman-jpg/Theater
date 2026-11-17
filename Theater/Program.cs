@@ -64,7 +64,12 @@ namespace Theater
 
         static void HandleTabulation()
         {
-            ShowTicketCostTable(1.0, 3.0, 0.25);
+            double from = ReadDouble("Введіть початковий коефіцієнт (від 0,5 до 5,0): ", 0.5, 5.0);
+            double to = ReadDouble($"Введіть кінцевий коефіцієнт (від {from:F2} до 10,0): ", from, 10.0);
+            double step = ReadDouble("Введіть крок зміни коефіцієнта (від 0,05 до 2,0): ", 0.05, 2.0);
+
+            Console.WriteLine();
+            ShowTicketCostTable(from, to, step);
         }
 
         static void ShowTicketCostTable(double from, double to, double step)
@@ -90,19 +95,8 @@ namespace Theater
 
         static void ShowSalesTable()
         {
-            Console.Write("Введіть кількість секторів залу (рядків, наприклад 5): ");
-            if (!int.TryParse(Console.ReadLine(), out int rows) || rows <= 0)
-            {
-                Console.WriteLine("Помилка: кількість рядків має бути цілим додатним числом.");
-                return;
-            }
-
-            Console.Write("Введіть кількість днів показу (стовпців, наприклад 7): ");
-            if (!int.TryParse(Console.ReadLine(), out int cols) || cols <= 0)
-            {
-                Console.WriteLine("Помилка: кількість стовпців має бути цілим додатним числом.");
-                return;
-            }
+            int rows = ReadInt("Введіть кількість секторів залу (від 1 до 20): ", 1, 20);
+            int cols = ReadInt("Введіть кількість днів показу (від 1 до 14): ", 1, 14);
 
             Console.WriteLine("\nКількість проданих квитків за секторами (рядки) та днями показу (стовпці):\n");
 
@@ -142,6 +136,48 @@ namespace Theater
                 Console.Write($"{colTotals[col],9}");
             }
             Console.WriteLine($"{grandTotal,10}");
+        }
+
+        static double ReadDouble(string prompt, double min, double max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                if (!double.TryParse(Console.ReadLine(), out double value))
+                {
+                    Console.WriteLine("Помилка: введено не число. Спробуйте ще раз.");
+                    continue;
+                }
+
+                if (value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: число має бути в межах від {min} до {max}.");
+                    continue;
+                }
+
+                return value;
+            }
+        }
+
+        static int ReadInt(string prompt, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                if (!int.TryParse(Console.ReadLine(), out int value))
+                {
+                    Console.WriteLine("Помилка: введено не ціле число. Спробуйте ще раз.");
+                    continue;
+                }
+
+                if (value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: число має бути в межах від {min} до {max}.");
+                    continue;
+                }
+
+                return value;
+            }
         }
 
         static void Pause()
