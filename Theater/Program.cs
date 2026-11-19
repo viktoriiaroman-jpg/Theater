@@ -1,16 +1,29 @@
 ﻿using System;
+using System.Globalization;
 using System.Text;
 
 namespace Theater
 {
     internal class Program
     {
+        const int Capacity = 100;
+        static int[] perfIds = new int[Capacity];
+        static string[] perfTitles = new string[Capacity];
+        static int[] perfGenreIds = new int[Capacity];
+        static string[] perfDirectors = new string[Capacity];
+        static DateTime[] perfDates = new DateTime[Capacity];
+        static int[] perfDurations = new int[Capacity];
+        static double[] perfTicketPrices = new double[Capacity];
+        static int[] perfTicketsSold = new int[Capacity];
+
+        static int perfCount = 0;
+        static int nextPerfId = 1;
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
 
-            const int Capacity = 100;
             double[] ticketPrices = new double[Capacity];
             int count = 0;
 
@@ -116,6 +129,34 @@ namespace Theater
             Console.WriteLine("9 — дослід: значимий тип vs посилальний тип");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
+        }
+
+        static string ReadText(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (!string.IsNullOrWhiteSpace(input))
+                {
+                    return input.Trim();
+                }
+                Console.WriteLine("Помилка: рядок не може бути порожнім.");
+            }
+        }
+
+        static DateTime ReadDateTime(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (DateTime.TryParseExact(input, "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime result))
+                {
+                    return result;
+                }
+                Console.WriteLine("Помилка: введіть дату та час у форматі дд.мм.рррр гг:хх (наприклад, 25.11.2026 18:30).");
+            }
         }
 
         static void AddValue(double[] values, ref int count, double newValue, int capacity)
