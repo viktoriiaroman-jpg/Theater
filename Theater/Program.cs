@@ -131,6 +131,80 @@ namespace Theater
             Console.Write("Ваш вибір: ");
         }
 
+        static void AddPerformance()
+        {
+            if (perfCount == Capacity)
+            {
+                Console.WriteLine("Сховище вистав заповнене. Додавання неможливе.");
+                return;
+            }
+
+            string title = ReadText("Назва вистави: ");
+            int genreId = ReadInt("Код жанру (1-Драма, 2-Комедія, 3-Опера, 4-Балет): ", 1, 4);
+            string director = ReadText("ПІБ режисера: ");
+            DateTime date = ReadDateTime("Дата та час показу (дд.мм.рррр гг:хх): ");
+            int duration = ReadInt("Тривалість у хвилинах (від 30 до 360): ", 30, 360);
+            double ticketPrice = ReadDouble("Ціна квитка (від 50 до 10000 грн): ", 50, 10000);
+            int ticketsSold = ReadInt("Продано квитків (від 0 до 2000): ", 0, 2000);
+
+            perfIds[perfCount] = nextPerfId;
+            perfTitles[perfCount] = title;
+            perfGenreIds[perfCount] = genreId;
+            perfDirectors[perfCount] = director;
+            perfDates[perfCount] = date;
+            perfDurations[perfCount] = duration;
+            perfTicketPrices[perfCount] = ticketPrice;
+            perfTicketsSold[perfCount] = ticketsSold;
+
+            perfCount++;
+            nextPerfId++;
+
+            Console.WriteLine($"Виставу №{perfIds[perfCount - 1]} «{title}» успішно додано!");
+        }
+
+        static void SeedPerformances()
+        {
+            string[] sampleTitles = { "Лісова пісня", "Кайдашева сім'я", "Наталка Полтавка", "За двома зайцями", "Тіні забутих предків", "Енеїда" };
+            int[] sampleGenres = { 1, 2, 3, 2, 1, 2 };
+            string[] sampleDirectors = { "І. Уривський", "О. Білоус", "А. Солов'яненко", "Р. Віктюк", "С. Данченко", "Б. Струтинський" };
+            DateTime[] sampleDates = {
+                new DateTime(2026, 11, 20, 18, 30, 0),
+                new DateTime(2026, 11, 21, 19, 00, 0),
+                new DateTime(2026, 11, 22, 17, 00, 0),
+                new DateTime(2026, 11, 24, 18, 30, 0),
+                new DateTime(2026, 11, 25, 19, 00, 0),
+                new DateTime(2026, 11, 27, 18, 00, 0)
+            };
+            int[] sampleDurations = { 135, 150, 140, 125, 160, 145 };
+            double[] samplePrices = { 450.0, 350.0, 500.0, 400.0, 550.0, 380.0 };
+            int[] sampleSold = { 320, 410, 280, 450, 390, 310 };
+
+            int added = 0;
+            for (int i = 0; i < sampleTitles.Length; i++)
+            {
+                if (perfCount == Capacity)
+                {
+                    Console.WriteLine("Сховище заповнилося під час автозаповнення.");
+                    break;
+                }
+
+                perfIds[perfCount] = nextPerfId;
+                perfTitles[perfCount] = sampleTitles[i];
+                perfGenreIds[perfCount] = sampleGenres[i];
+                perfDirectors[perfCount] = sampleDirectors[i];
+                perfDates[perfCount] = sampleDates[i];
+                perfDurations[perfCount] = sampleDurations[i];
+                perfTicketPrices[perfCount] = samplePrices[i];
+                perfTicketsSold[perfCount] = sampleSold[i];
+
+                perfCount++;
+                nextPerfId++;
+                added++;
+            }
+
+            Console.WriteLine($"Додано {added} тестових вистав.");
+        }
+
         static string ReadText(string prompt)
         {
             while (true)
