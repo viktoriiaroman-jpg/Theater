@@ -68,26 +68,31 @@ namespace Theater
                         break;
 
                     case "7":
-                        SeedPerformances();
+                        ShowPerformanceSummary();
                         Pause();
                         break;
 
                     case "8":
-                        ShowAbout();
+                        SeedPerformances();
                         Pause();
                         break;
 
                     case "9":
-                        HandleTabulation();
+                        ShowAbout();
                         Pause();
                         break;
 
                     case "10":
-                        ShowSalesTable();
+                        HandleTabulation();
                         Pause();
                         break;
 
                     case "11":
+                        ShowSalesTable();
+                        Pause();
+                        break;
+
+                    case "12":
                         double newPrice = ReadDouble("Введіть вартість квитка (від 10 до 10000 грн): ", 10, 10000);
                         int countBefore = count;
                         AddValue(ticketPrices, ref count, newPrice, Capacity);
@@ -98,12 +103,12 @@ namespace Theater
                         Pause();
                         break;
 
-                    case "12":
+                    case "13":
                         PrintPricesTable(ticketPrices, count);
                         Pause();
                         break;
 
-                    case "13":
+                    case "14":
                         if (count == 0)
                         {
                             Console.WriteLine("Список порожній, видаляти нічого.");
@@ -117,12 +122,12 @@ namespace Theater
                         Pause();
                         break;
 
-                    case "14":
+                    case "15":
                         ShowStatistics(ticketPrices, count);
                         Pause();
                         break;
 
-                    case "15":
+                    case "16":
                         int itemsToAdd = ReadInt($"Скільки цін квитків ви хочете ввести (від 1 до {Capacity - count})? ", 1, Capacity - count);
                         Console.WriteLine($"[До виклику методу] Лічильник count у Main = {count}");
                         FillPricesFromInput(ticketPrices, ref count, itemsToAdd, Capacity);
@@ -130,7 +135,7 @@ namespace Theater
                         Pause();
                         break;
 
-                    case "16":
+                    case "17":
                         RunExperiment();
                         Pause();
                         break;
@@ -159,22 +164,137 @@ namespace Theater
             Console.WriteLine("4  — знайти вистави за діапазоном ціни квитка");
             Console.WriteLine("5  — змінити виставу за номером");
             Console.WriteLine("6  — видалити виставу за номером");
-            Console.WriteLine("7  — заповнити тестовими даними (6 вистав)");
+            Console.WriteLine("7  — підсумки за виставами (один прохід)");
+            Console.WriteLine("8  — заповнити тестовими даними (6 вистав)");
             Console.WriteLine("--- Попередні лабораторні ---");
-            Console.WriteLine("8  — довідка про програму та сутність");
-            Console.WriteLine("9  — таблиця вартості квитків (табулювання)");
-            Console.WriteLine("10 — таблиця продажів квитків за секторами та днями");
-            Console.WriteLine("11 — додати вартість квитка (масив цін)");
-            Console.WriteLine("12 — показати таблицю введених цін");
-            Console.WriteLine("13 — видалити запис ціни за номером");
-            Console.WriteLine("14 — показати статистику цін");
-            Console.WriteLine("15 — заповнити декілька цін підряд");
-            Console.WriteLine("16 — дослід: значимий тип vs посилальний тип");
+            Console.WriteLine("9  — довідка про програму та сутність");
+            Console.WriteLine("10 — таблиця вартості квитків (табулювання)");
+            Console.WriteLine("11 — таблиця продажів квитків за секторами та днями");
+            Console.WriteLine("12 — додати вартість квитка (масив цін)");
+            Console.WriteLine("13 — показати таблицю введених цін");
+            Console.WriteLine("14 — видалити запис ціни за номером");
+            Console.WriteLine("15 — показати статистику цін");
+            Console.WriteLine("16 — заповнити декілька цін підряд");
+            Console.WriteLine("17 — дослід: значимий тип vs посилальний тип");
             Console.WriteLine("0  — вихід");
             Console.Write("Ваш вибір: ");
         }
 
-        // Повертає індекс запису за кодом вистави або -1, якщо запис не знайдено
+        // Обчислення всіх підсумків за один прохід масивів та повернення результатів через out-параметри
+        static void CalculatePerformanceSummary(
+            out int totalCount,
+            out double totalBoxOffice,
+            out double maxPrice,
+            out int maxPricePerfId,
+            out string maxPricePerfTitle,
+            out double minPrice,
+            out int minPricePerfId,
+            out string minPricePerfTitle,
+            out double averagePrice,
+            out double highestBoxOffice,
+            out int highestBoxOfficePerfId,
+            out string highestBoxOfficePerfTitle)
+        {
+            totalCount = perfCount;
+            totalBoxOffice = 0;
+            averagePrice = 0;
+
+            if (perfCount == 0)
+            {
+                maxPrice = 0;
+                maxPricePerfId = -1;
+                maxPricePerfTitle = string.Empty;
+                minPrice = 0;
+                minPricePerfId = -1;
+                minPricePerfTitle = string.Empty;
+                highestBoxOffice = 0;
+                highestBoxOfficePerfId = -1;
+                highestBoxOfficePerfTitle = string.Empty;
+                return;
+            }
+
+            // Починаємо з першого елемента (індекс 0), а не з нуля чи довільної константи
+            double priceSum = perfTicketPrices[0];
+            double firstBoxOffice = perfTicketPrices[0] * perfTicketsSold[0];
+
+            totalBoxOffice = firstBoxOffice;
+            maxPrice = perfTicketPrices[0];
+            maxPricePerfId = perfIds[0];
+            maxPricePerfTitle = perfTitles[0];
+
+            minPrice = perfTicketPrices[0];
+            minPricePerfId = perfIds[0];
+            minPricePerfTitle = perfTitles[0];
+
+            highestBoxOffice = firstBoxOffice;
+            highestBoxOfficePerfId = perfIds[0];
+            highestBoxOfficePerfTitle = perfTitles[0];
+
+            for (int i = 1; i < perfCount; i++)
+            {
+                double currentPrice = perfTicketPrices[i];
+                double currentBoxOffice = currentPrice * perfTicketsSold[i];
+
+                priceSum += currentPrice;
+                totalBoxOffice += currentBoxOffice;
+
+                if (currentPrice > maxPrice)
+                {
+                    maxPrice = currentPrice;
+                    maxPricePerfId = perfIds[i];
+                    maxPricePerfTitle = perfTitles[i];
+                }
+
+                if (currentPrice < minPrice)
+                {
+                    minPrice = currentPrice;
+                    minPricePerfId = perfIds[i];
+                    minPricePerfTitle = perfTitles[i];
+                }
+
+                if (currentBoxOffice > highestBoxOffice)
+                {
+                    highestBoxOffice = currentBoxOffice;
+                    highestBoxOfficePerfId = perfIds[i];
+                    highestBoxOfficePerfTitle = perfTitles[i];
+                }
+            }
+
+            // Ділимо на perfCount лише після перевірки perfCount > 0, щоб уникнути NaN
+            averagePrice = priceSum / perfCount;
+        }
+
+        static void ShowPerformanceSummary()
+        {
+            if (perfCount == 0)
+            {
+                Console.WriteLine("Сховище вистав порожнє. Немає даних для підрахунку підсумків.");
+                return;
+            }
+
+            CalculatePerformanceSummary(
+                out int totalCount,
+                out double totalBoxOffice,
+                out double maxPrice,
+                out int maxPricePerfId,
+                out string maxPricePerfTitle,
+                out double minPrice,
+                out int minPricePerfId,
+                out string minPricePerfTitle,
+                out double averagePrice,
+                out double highestBoxOffice,
+                out int highestBoxOfficePerfId,
+                out string highestBoxOfficePerfTitle);
+
+            Console.WriteLine("=== Підсумки за виставами (один прохід) ===");
+            Console.WriteLine($"Кількість вистав:               {totalCount}");
+            Console.WriteLine($"Загальна каса всіх вистав:      {totalBoxOffice:F2} грн");
+            Console.WriteLine($"Найкасовіша вистава (тема):     «{highestBoxOfficePerfTitle}» (№{highestBoxOfficePerfId}) — {highestBoxOffice:F2} грн");
+            Console.WriteLine($"Найбільша ціна квитка:          {maxPrice:F2} грн (вистава №{maxPricePerfId} «{maxPricePerfTitle}»)");
+            Console.WriteLine($"Найменша ціна квитка:           {minPrice:F2} грн (вистава №{minPricePerfId} «{minPricePerfTitle}»)");
+            Console.WriteLine($"Середня ціна квитка:            {averagePrice:F2} грн");
+        }
+
         static int FindIndexByPerfId(int id)
         {
             for (int i = 0; i < perfCount; i++)
@@ -187,7 +307,6 @@ namespace Theater
             return -1;
         }
 
-        // Редагування вистави за номером: порожній Enter залишає поле без змін, номер не редагується
         static void EditPerformance()
         {
             if (perfCount == 0)
@@ -226,7 +345,6 @@ namespace Theater
             Console.WriteLine($"Виставу №{perfIds[index]} успішно оновлено.");
         }
 
-        // Видалення вистави за номером зі зсувом усіх паралельних масивів та зменшенням perfCount
         static void DeletePerformance()
         {
             if (perfCount == 0)
@@ -252,7 +370,6 @@ namespace Theater
                 return;
             }
 
-            // Зсуваємо всі паралельні масиви до perfCount - 1, щоб не вийти за межі масиву при зверненні до i + 1
             for (int i = index; i < perfCount - 1; i++)
             {
                 perfIds[i] = perfIds[i + 1];
