@@ -19,10 +19,20 @@ namespace Theater
         static int perfCount = 0;
         static int nextPerfId = 1;
 
+        // Друга сутність: довідник «Жанр»
+        const int GenreCapacity = 20;
+        static int[] genreIds = new int[GenreCapacity];
+        static string[] genreNames = new string[GenreCapacity];
+        static bool[] genreActive = new bool[GenreCapacity];
+        static int genreCount = 0;
+        static int nextGenreId = 1;
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
+
+            SeedDefaultGenres();
 
             double[] ticketPrices = new double[Capacity];
             int count = 0;
@@ -74,6 +84,26 @@ namespace Theater
 
                     case "8":
                         SeedPerformances();
+                        Pause();
+                        break;
+
+                    case "18":
+                        ShowGenresTable();
+                        Pause();
+                        break;
+
+                    case "19":
+                        AddGenre();
+                        Pause();
+                        break;
+
+                    case "20":
+                        ToggleGenreActive(false);
+                        Pause();
+                        break;
+
+                    case "21":
+                        ToggleGenreActive(true);
                         Pause();
                         break;
 
@@ -166,6 +196,11 @@ namespace Theater
             Console.WriteLine("6  — видалити виставу за номером");
             Console.WriteLine("7  — підсумки за виставами (один прохід)");
             Console.WriteLine("8  — заповнити тестовими даними (6 вистав)");
+            Console.WriteLine("--- Довідник «Жанр» (Лабораторна №12) ---");
+            Console.WriteLine("18 — показати довідник жанрів");
+            Console.WriteLine("19 — додати жанр до довідника");
+            Console.WriteLine("20 — вимкнути жанр (деактивувати)");
+            Console.WriteLine("21 — увімкнути жанр (активувати)");
             Console.WriteLine("--- Попередні лабораторні ---");
             Console.WriteLine("9  — довідка про програму та сутність");
             Console.WriteLine("10 — таблиця вартості квитків (табулювання)");
@@ -178,6 +213,130 @@ namespace Theater
             Console.WriteLine("17 — дослід: значимий тип vs посилальний тип");
             Console.WriteLine("0  — вихід");
             Console.Write("Ваш вибір: ");
+        }
+
+        static void SeedDefaultGenres()
+        {
+            string[] initialGenres = { "Драма", "Комедія", "Опера", "Балет" };
+            for (int i = 0; i < initialGenres.Length && genreCount < GenreCapacity; i++)
+            {
+                genreIds[genreCount] = nextGenreId;
+                genreNames[genreCount] = initialGenres[i];
+                genreActive[genreCount] = true;
+                genreCount++;
+                nextGenreId++;
+            }
+        }
+
+        static int FindGenreIndexById(int id)
+        {
+            for (int i = 0; i < genreCount; i++)
+            {
+                if (genreIds[i] == id)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        static string GetGenreName(int id)
+        {
+            int index = FindGenreIndexById(id);
+            if (index >= 0)
+            {
+                return genreNames[index];
+            }
+            return "(невідома)";
+        }
+
+        static bool IsGenreNameDuplicate(string candidateName)
+        {
+            for (int i = 0; i < genreCount; i++)
+            {
+                if (string.Equals(genreNames[i], candidateName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static void ShowGenresTable()
+        {
+            if (genreCount == 0)
+            {
+                Console.WriteLine("Довідник жанрів порожній.");
+                return;
+            }
+
+            Console.WriteLine($"{"Код",5} | {"Назва жанру",-24} | {"Статус",12}");
+            Console.WriteLine(new string('-', 47));
+
+            for (int i = 0; i < genreCount; i++)
+            {
+                string status = genreActive[i] ? "Активний" : "Вимкнений";
+                Console.WriteLine($"{genreIds[i],5} | {genreNames[i],-24} | {status,12}");
+            }
+
+            Console.WriteLine(new string('-', 47));
+            Console.WriteLine($"Усього позицій у довіднику: {genreCount} / {GenreCapacity}");
+        }
+
+        static void AddGenre()
+        {
+            if (genreCount >= GenreCapacity)
+            {
+                Console.WriteLine("Довідник жанрів заповнений. Додавання неможливе.");
+                return;
+            }
+
+            string name = ReadText("Введіть назву нового жанру: ");
+            if (IsGenreNameDuplicate(name))
+            {
+                Console.WriteLine($"Жанр із такою назвою («{name}») уже існує у довіднику.");
+                return;
+            }
+
+            genreIds[genreCount] = nextGenreId;
+            genreNames[genreCount] = name;
+            genreActive[genreCount] = true;
+            genreCount++;
+            nextGenreId++;
+
+            Console.WriteLine($"Жанр №{genreIds[genreCount - 1]} «{name}» додано до довідника.");
+        }
+
+        static void ToggleGenreActive(bool activate)
+        {
+            if (genreCount == 0)
+            {
+                Console.WriteLine("Довідник жанрів порожній.");
+                return;
+            }
+
+            ShowGenresTable();
+            int id = ReadInt(activate ? "Введіть код жанру для увімкнення: " : "Введіть код жанру для вимкнення: ", 1, int.MaxValue);
+            int index = FindGenreIndexById(id);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Жанр із кодом {id} не знайдено.");
+                return;
+            }
+
+            if (genreActive[index] == activate)
+            {
+                Console.WriteLine(activate
+                    ? $"Жанр «{genreNames[index]}» уже активний."
+                    : $"Жанр «{genreNames[index]}» уже вимкнений.");
+                return;
+            }
+
+            genreActive[index] = activate;
+            Console.WriteLine(activate
+                ? $"Жанр «{genreNames[index]}» увімкнено."
+                : $"Жанр «{genreNames[index]}» вимкнено.");
         }
 
         static int FindIndexByPerfId(int id)
