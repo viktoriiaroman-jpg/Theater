@@ -112,6 +112,11 @@ namespace Theater
                         Pause();
                         break;
 
+                    case "22":
+                        ShowGenreMonthSummaryTable();
+                        Pause();
+                        break;
+
                     case "9":
                         ShowAbout();
                         Pause();
@@ -201,11 +206,12 @@ namespace Theater
             Console.WriteLine("6  — видалити виставу за номером");
             Console.WriteLine("7  — підсумки за виставами (один прохід)");
             Console.WriteLine("8  — заповнити тестовими даними (6 вистав)");
-            Console.WriteLine("--- Довідник «Жанр» (Лабораторна №12) ---");
+            Console.WriteLine("--- Довідник «Жанр» та зведена таблиця (Лабораторна №12) ---");
             Console.WriteLine("18 — показати довідник жанрів");
             Console.WriteLine("19 — додати жанр до довідника");
             Console.WriteLine("20 — вимкнути жанр (деактивувати)");
             Console.WriteLine("21 — увімкнути жанр (активувати)");
+            Console.WriteLine("22 — зведена таблиця (жанри × місяці та підсумки)");
             Console.WriteLine("--- Попередні лабораторні ---");
             Console.WriteLine("9  — довідка про програму та сутність");
             Console.WriteLine("10 — таблиця вартості квитків (табулювання)");
@@ -220,7 +226,6 @@ namespace Theater
             Console.Write("Ваш вибір: ");
         }
 
-        // Будує двовимірну сітку [жанри, 12 місяців] за режимом: 0 — кількість вистав, 1 — сума каси (грн)
         static double[,] BuildSummaryGrid(int mode)
         {
             int rows = genreCount;
@@ -245,6 +250,131 @@ namespace Theater
             }
 
             return grid;
+        }
+
+        static void ShowGenreMonthSummaryTable()
+        {
+            if (genreCount == 0)
+            {
+                Console.WriteLine("Довідник жанрів порожній. Неможливо побудувати зведену таблицю.");
+                return;
+            }
+
+            Console.WriteLine("Оберіть режим зведеної таблиці:");
+            Console.WriteLine("  1 — кількість вистав");
+            Console.WriteLine("  2 — сума каси (ціна × продано квитків, грн)");
+            int choice = ReadInt("Ваш вибір (1 або 2): ", 1, 2);
+            int mode = (choice == 2) ? 1 : 0;
+
+            double[,] grid = BuildSummaryGrid(mode);
+            int rows = grid.GetLength(0);
+            int cols = grid.GetLength(1);
+
+            double[] colTotals = new double[cols];
+            double sumOfRowTotals = 0;
+            double sumOfColTotals = 0;
+
+            Console.WriteLine();
+            Console.WriteLine(mode == 0
+                ? "=== Зведена таблиця: кількість вистав (жанр × місяць) ==="
+                : "=== Зведена таблиця: сума каси, грн (жанр × місяць) ===");
+            Console.WriteLine();
+
+            Console.Write($"{"Жанр",-18}");
+            for (int j = 0; j < cols; j++)
+            {
+                Console.Write($"{MonthShortNames[j],7}");
+            }
+            Console.WriteLine($"{"Разом",10}");
+
+            int lineWidth = 18 + cols * 7 + 10;
+            Console.WriteLine(new string('-', lineWidth));
+
+            for (int i = 0; i < rows; i++)
+            {
+                double rowTotal = 0;
+                string label = genreActive[i] ? genreNames[i] : $"{genreNames[i]}*";
+                if (label.Length > 17)
+                {
+                    label = label.Substring(0, 17);
+                }
+
+                Console.Write($"{label,-18}");
+
+                for (int j = 0; j < cols; j++)
+                {
+                    double cell = grid[i, j];
+                    rowTotal += cell;
+                    colTotals[j] += cell;
+
+                    if (mode == 0)
+                    {
+                        Console.Write($"{(int)Math.Round(cell),7}");
+                    }
+                    else
+                    {
+                        Console.Write($"{cell,7:F0}");
+                    }
+                }
+
+                sumOfRowTotals += rowTotal;
+                if (mode == 0)
+                {
+                    Console.WriteLine($"{(int)Math.Round(rowTotal),10}");
+                }
+                else
+                {
+                    Console.WriteLine($"{rowTotal,10:F2}");
+                }
+            }
+
+            Console.WriteLine(new string('-', lineWidth));
+            Console.Write($"{"Разом за міс.",-18}");
+
+            for (int j = 0; j < cols; j++)
+            {
+                sumOfColTotals += colTotals[j];
+                if (mode == 0)
+                {
+                    Console.Write($"{(int)Math.Round(colTotals[j]),7}");
+                }
+                else
+                {
+                    Console.Write($"{colTotals[j],7:F0}");
+                }
+            }
+
+            if (mode == 0)
+            {
+                Console.WriteLine($"{(int)Math.Round(sumOfRowTotals),10}");
+            }
+            else
+            {
+                Console.WriteLine($"{sumOfRowTotals,10:F2}");
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("=== Перевірка підсумків ===");
+            if (mode == 0)
+            {
+                Console.WriteLine($"Сума підсумків рядків:  {(int)Math.Round(sumOfRowTotals)}");
+                Console.WriteLine($"Сума підсумків стовпців: {(int)Math.Round(sumOfColTotals)}");
+            }
+            else
+            {
+                Console.WriteLine($"Сума підсумків рядків:  {sumOfRowTotals:F2} грн");
+                Console.WriteLine($"Сума підсумків стовпців: {sumOfColTotals:F2} грн");
+            }
+
+            bool totalsMatch = Math.Abs(sumOfRowTotals - sumOfColTotals) < 1e-6;
+            Console.WriteLine(totalsMatch
+                ? "Результат перевірки: суми збігаються, обхід рядків і стовпців коректний."
+                : "УВАГА: суми не збігаються! Перевірте логіку підрахунку.");
+
+            if (perfCount == 0)
+            {
+                Console.WriteLine("Примітка: сховище вистав наразі порожнє, тому в комірках нулі.");
+            }
         }
 
         static void SeedDefaultGenres()
