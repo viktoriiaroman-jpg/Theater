@@ -26,6 +26,12 @@ namespace Theater
         static int genreCount = 0;
         static int nextGenreId = 1;
 
+        static readonly string[] MonthShortNames =
+        {
+            "Січ", "Лют", "Бер", "Кві", "Тра", "Чер",
+            "Лип", "Сер", "Вер", "Жов", "Лис", "Гру"
+        };
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
@@ -212,6 +218,33 @@ namespace Theater
             Console.WriteLine("17 — дослід: значимий тип vs посилальний тип");
             Console.WriteLine("0  — вихід");
             Console.Write("Ваш вибір: ");
+        }
+
+        // Будує двовимірну сітку [жанри, 12 місяців] за режимом: 0 — кількість вистав, 1 — сума каси (грн)
+        static double[,] BuildSummaryGrid(int mode)
+        {
+            int rows = genreCount;
+            const int cols = 12;
+            double[,] grid = new double[rows, cols];
+
+            for (int k = 0; k < perfCount; k++)
+            {
+                int row = FindGenreIndexById(perfGenreIds[k]);
+                int col = perfDates[k].Month - 1;
+                if (row >= 0 && col >= 0 && col < cols)
+                {
+                    if (mode == 1)
+                    {
+                        grid[row, col] += perfTicketPrices[k] * perfTicketsSold[k];
+                    }
+                    else
+                    {
+                        grid[row, col] += 1;
+                    }
+                }
+            }
+
+            return grid;
         }
 
         static void SeedDefaultGenres()
