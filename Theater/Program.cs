@@ -19,7 +19,6 @@ namespace Theater
         static int perfCount = 0;
         static int nextPerfId = 1;
 
-        // Друга сутність: довідник «Жанр»
         const int GenreCapacity = 20;
         static int[] genreIds = new int[GenreCapacity];
         static string[] genreNames = new string[GenreCapacity];
@@ -262,6 +261,79 @@ namespace Theater
             return false;
         }
 
+        static int CountActiveGenres()
+        {
+            int active = 0;
+            for (int i = 0; i < genreCount; i++)
+            {
+                if (genreActive[i])
+                {
+                    active++;
+                }
+            }
+            return active;
+        }
+
+        static int SelectActiveGenreId(int? optionalCurrentGenreId)
+        {
+            if (CountActiveGenres() == 0)
+            {
+                Console.WriteLine("Увага: у довіднику немає активних жанрів.");
+                if (optionalCurrentGenreId.HasValue)
+                {
+                    return optionalCurrentGenreId.Value;
+                }
+                return -1;
+            }
+
+            Console.WriteLine("\nАктивні жанри з довідника:");
+            for (int i = 0; i < genreCount; i++)
+            {
+                if (genreActive[i])
+                {
+                    Console.WriteLine($"  Код {genreIds[i]} — {genreNames[i]}");
+                }
+            }
+
+            while (true)
+            {
+                if (optionalCurrentGenreId.HasValue)
+                {
+                    Console.Write($"Введіть код активного жанру [поточний: {optionalCurrentGenreId.Value} — {GetGenreName(optionalCurrentGenreId.Value)}] (Enter — залишити): ");
+                    string raw = Console.ReadLine();
+                    if (string.IsNullOrWhiteSpace(raw))
+                    {
+                        return optionalCurrentGenreId.Value;
+                    }
+
+                    if (!int.TryParse(raw.Trim(), out int parsedId))
+                    {
+                        Console.WriteLine("Помилка: введіть ціле число або натисніть Enter.");
+                        continue;
+                    }
+
+                    int idx = FindGenreIndexById(parsedId);
+                    if (idx >= 0 && genreActive[idx])
+                    {
+                        return parsedId;
+                    }
+
+                    Console.WriteLine("Помилка: жанр не існує або вимкнений. Оберіть активний код зі списку.");
+                }
+                else
+                {
+                    int chosenId = ReadInt("Введіть код активного жанру зі списку: ", 1, int.MaxValue);
+                    int idx = FindGenreIndexById(chosenId);
+                    if (idx >= 0 && genreActive[idx])
+                    {
+                        return chosenId;
+                    }
+
+                    Console.WriteLine("Помилка: вказано неіснуючий або вимкнений код жанру.");
+                }
+            }
+        }
+
         static void ShowGenresTable()
         {
             if (genreCount == 0)
@@ -383,7 +455,7 @@ namespace Theater
                 return;
             }
 
-            Console.WriteLine(new string('-', 122));
+            Console.WriteLine(new string('-', 134));
             Console.WriteLine($"Знайдено збігів: {matches}.");
         }
 
@@ -427,7 +499,7 @@ namespace Theater
                 return;
             }
 
-            Console.WriteLine(new string('-', 122));
+            Console.WriteLine(new string('-', 134));
             Console.WriteLine($"Знайдено вистав у діапазоні [{minPrice:F2} .. {maxPrice:F2}] грн: {matches}.");
         }
 
@@ -451,7 +523,7 @@ namespace Theater
             Console.WriteLine($"\nРедагування вистави №{perfIds[index]} (порожній рядок + Enter залишає поточне значення):");
 
             string newTitle = ReadOptionalText($"Назва вистави [{perfTitles[index]}]: ", perfTitles[index]);
-            int newGenreId = ReadOptionalInt($"Код жанру (1-Драма, 2-Комедія, 3-Опера, 4-Балет) [{perfGenreIds[index]}]: ", 1, 4, perfGenreIds[index]);
+            int newGenreId = SelectActiveGenreId(perfGenreIds[index]);
             string newDirector = ReadOptionalText($"ПІБ режисера [{perfDirectors[index]}]: ", perfDirectors[index]);
             DateTime newDate = ReadOptionalDateTime($"Дата й час [{perfDates[index]:dd.MM.yyyy HH:mm}]: ", perfDates[index]);
             int newDuration = ReadOptionalInt($"Тривалість у хв [{perfDurations[index]}]: ", 30, 360, perfDurations[index]);
@@ -624,14 +696,20 @@ namespace Theater
 
         static void PrintPerformanceTableHeader()
         {
-            Console.WriteLine($"{"№",4} | {"Назва вистави",-24} | {"Жанр",4} | {"Режисер",-20} | {"Дата й час",-16} | {"Хв",4} | {"Ціна",9} | {"Продано",7} | {"Каса (грн)",12}");
-            Console.WriteLine(new string('-', 122));
+            Console.WriteLine($"{"№",4} | {"Назва вистави",-22} | {"Жанр",-14} | {"Режисер",-18} | {"Дата й час",-16} | {"Хв",4} | {"Ціна",8} | {"Продано",7} | {"Каса (грн)",11}");
+            Console.WriteLine(new string('-', 134));
         }
 
         static void PrintPerformanceRow(int index)
         {
             double boxOffice = perfTicketPrices[index] * perfTicketsSold[index];
-            Console.WriteLine($"{perfIds[index],4} | {perfTitles[index],-24} | {perfGenreIds[index],4} | {perfDirectors[index],-20} | {perfDates[index]:dd.MM.yyyy HH:mm} | {perfDurations[index],4} | {perfTicketPrices[index],9:F2} | {perfTicketsSold[index],7} | {boxOffice,12:F2}");
+            string genreLabel = GetGenreName(perfGenreIds[index]);
+            if (genreLabel.Length > 14)
+            {
+                genreLabel = genreLabel.Substring(0, 14);
+            }
+
+            Console.WriteLine($"{perfIds[index],4} | {perfTitles[index],-22} | {genreLabel,-14} | {perfDirectors[index],-18} | {perfDates[index]:dd.MM.yyyy HH:mm} | {perfDurations[index],4} | {perfTicketPrices[index],8:F2} | {perfTicketsSold[index],7} | {boxOffice,11:F2}");
         }
 
         static void AddPerformance()
@@ -642,8 +720,19 @@ namespace Theater
                 return;
             }
 
+            if (CountActiveGenres() == 0)
+            {
+                Console.WriteLine("Неможливо додати виставу: у довіднику немає активних жанрів.");
+                return;
+            }
+
             string title = ReadText("Назва вистави: ");
-            int genreId = ReadInt("Код жанру (1-Драма, 2-Комедія, 3-Опера, 4-Балет): ", 1, 4);
+            int genreId = SelectActiveGenreId(null);
+            if (genreId < 0)
+            {
+                return;
+            }
+
             string director = ReadText("ПІБ режисера: ");
             DateTime date = ReadDateTime("Дата та час показу (дд.мм.рррр гг:хх): ");
             int duration = ReadInt("Тривалість у хвилинах (від 30 до 360): ", 30, 360);
@@ -662,7 +751,7 @@ namespace Theater
             perfCount++;
             nextPerfId++;
 
-            Console.WriteLine($"Виставу №{perfIds[perfCount - 1]} «{title}» успішно додано!");
+            Console.WriteLine($"Виставу №{perfIds[perfCount - 1]} «{title}» (жанр: {GetGenreName(genreId)}) успішно додано!");
         }
 
         static void ShowPerformancesTable()
@@ -680,7 +769,7 @@ namespace Theater
                 PrintPerformanceRow(i);
             }
 
-            Console.WriteLine(new string('-', 122));
+            Console.WriteLine(new string('-', 134));
             Console.WriteLine($"Записів: {perfCount}.");
 
             double maxRevenue = CalculateMaxBoxOffice(perfTicketPrices, perfTicketsSold, perfCount);
