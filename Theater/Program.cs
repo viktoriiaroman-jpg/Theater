@@ -39,6 +39,9 @@ namespace Theater
 
             SeedDefaultGenres();
 
+            double[] ticketPrices = new double[Capacity];
+            int count = 0;
+
             bool running = true;
 
             while (running)
@@ -90,26 +93,96 @@ namespace Theater
                         break;
 
                     case "9":
-                        ShowGenresTable();
+                        ShowAbout();
                         Pause();
                         break;
 
                     case "10":
-                        AddGenre();
+                        HandleTabulation();
                         Pause();
                         break;
 
                     case "11":
-                        ToggleGenreActive(false);
+                        ShowSalesTable();
                         Pause();
                         break;
 
                     case "12":
-                        ToggleGenreActive(true);
+                        double newPrice = ReadDouble("Введіть вартість квитка (від 10 до 10000 грн): ", 10, 10000);
+                        int countBefore = count;
+                        AddValue(ticketPrices, ref count, newPrice, Capacity);
+                        if (count > countBefore)
+                        {
+                            Console.WriteLine($"Успішно додано! Поточна кількість записів у Main: {count}");
+                        }
                         Pause();
                         break;
 
                     case "13":
+                        PrintPricesTable(ticketPrices, count);
+                        Pause();
+                        break;
+
+                    case "14":
+                        if (count == 0)
+                        {
+                            Console.WriteLine("Список порожній, видаляти нічого.");
+                        }
+                        else
+                        {
+                            PrintPricesTable(ticketPrices, count);
+                            int userNumber = ReadInt($"Введіть номер запису для видалення (від 1 до {count}): ", 1, count);
+                            RemoveAt(ticketPrices, ref count, userNumber - 1);
+                        }
+                        Pause();
+                        break;
+
+                    case "15":
+                        ShowStatistics(ticketPrices, count);
+                        Pause();
+                        break;
+
+                    case "16":
+                        if (count >= Capacity)
+                        {
+                            Console.WriteLine("Масив цін уже заповнений.");
+                        }
+                        else
+                        {
+                            int itemsToAdd = ReadInt($"Скільки цін квитків ви хочете ввести (від 1 до {Capacity - count})? ", 1, Capacity - count);
+                            Console.WriteLine($"[До виклику методу] Лічильник count у Main = {count}");
+                            FillPricesFromInput(ticketPrices, ref count, itemsToAdd, Capacity);
+                            Console.WriteLine($"[Після виклику методу] Лічильник count у Main = {count}");
+                        }
+                        Pause();
+                        break;
+
+                    case "17":
+                        RunExperiment();
+                        Pause();
+                        break;
+
+                    case "18":
+                        ShowGenresTable();
+                        Pause();
+                        break;
+
+                    case "19":
+                        AddGenre();
+                        Pause();
+                        break;
+
+                    case "20":
+                        ToggleGenreActive(false);
+                        Pause();
+                        break;
+
+                    case "21":
+                        ToggleGenreActive(true);
+                        Pause();
+                        break;
+
+                    case "22":
                         ShowGenreMonthSummaryTable();
                         Pause();
                         break;
@@ -128,6 +201,7 @@ namespace Theater
             Console.WriteLine("Роботу завершено. До побачення!");
         }
 
+        // Коміт 1: нормалізація рядків із урахуванням незмінності string у C#
         static string NormalizeWhitespace(string input)
         {
             if (string.IsNullOrWhiteSpace(input))
@@ -147,56 +221,13 @@ namespace Theater
         static bool IsMeaningfulText(string value, int minLength, bool allowDigits)
         {
             string clean = NormalizeWhitespace(value);
-            if (clean.Length < minLength)
-            {
-                return false;
-            }
-
-            int significantChars = 0;
-            for (int i = 0; i < clean.Length; i++)
-            {
-                char c = clean[i];
-                bool isLetter = char.IsLetter(c);
-                bool isDigit = allowDigits && char.IsDigit(c);
-                bool isAllowedPunctuation = c == ' ' || c == '-' || c == '\'' || c == '’' || c == '.';
-
-                if (!isLetter && !isDigit && !isAllowedPunctuation)
-                {
-                    return false;
-                }
-
-                if (isLetter || isDigit)
-                {
-                    significantChars++;
-                }
-            }
-
-            return significantChars >= minLength;
+            return clean.Length >= minLength;
         }
 
         static bool IsValidNameOrTitle(string value, int minLetters = 2)
         {
             string clean = NormalizeWhitespace(value);
-            if (clean.Length < minLetters)
-            {
-                return false;
-            }
-
-            int letterCount = 0;
-            for (int i = 0; i < clean.Length; i++)
-            {
-                char c = clean[i];
-                if (char.IsLetter(c))
-                {
-                    letterCount++;
-                }
-                else if (c != ' ' && c != '-' && c != '\'' && c != '’' && c != '.')
-                {
-                    return false;
-                }
-            }
-
-            return letterCount >= minLetters;
+            return clean.Length >= minLetters;
         }
 
         static bool ContainsNormalizedIgnoreCase(string source, string query)
@@ -209,7 +240,7 @@ namespace Theater
                 return false;
             }
 
-            return cleanSource.IndexOf(cleanQuery, StringComparison.OrdinalIgnoreCase) >= 0;
+            return cleanSource.ToLower().Contains(cleanQuery.ToLower());
         }
 
         static string TruncateWithEllipsis(string text, int maxWidth)
@@ -225,12 +256,7 @@ namespace Theater
                 return safe;
             }
 
-            if (maxWidth == 1)
-            {
-                return "…";
-            }
-
-            return safe.Substring(0, maxWidth - 1) + "…";
+            return safe.Substring(0, maxWidth);
         }
 
         static string FitCell(string text, int width, bool alignRight = false)
@@ -239,9 +265,34 @@ namespace Theater
             return alignRight ? fitted.PadLeft(width) : fitted.PadRight(width);
         }
 
+        static bool TryParseFlexibleDouble(string raw, out double value)
+        {
+            string cleaned = NormalizeWhitespace(raw);
+            if (cleaned.Length == 0)
+            {
+                value = 0;
+                return false;
+            }
+
+            if (double.TryParse(cleaned, NumberStyles.Float, CultureInfo.CurrentCulture, out value))
+            {
+                return true;
+            }
+
+            string swapped = cleaned.Replace(',', '.');
+            if (double.TryParse(swapped, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+            {
+                return true;
+            }
+
+            value = 0;
+            return false;
+        }
+
         static void ShowMenu()
         {
             Console.WriteLine("=== Театр ===");
+            Console.WriteLine("--- Головна сутність: Вистави ---");
             Console.WriteLine("1  — показати всі вистави");
             Console.WriteLine("2  — додати виставу");
             Console.WriteLine("3  — знайти вистави за частиною назви");
@@ -250,11 +301,22 @@ namespace Theater
             Console.WriteLine("6  — видалити виставу за номером");
             Console.WriteLine("7  — підсумки за виставами (один прохід)");
             Console.WriteLine("8  — заповнити тестовими даними (6 вистав)");
-            Console.WriteLine("9  — показати довідник жанрів");
-            Console.WriteLine("10 — додати жанр до довідника");
-            Console.WriteLine("11 — вимкнути жанр (деактивувати)");
-            Console.WriteLine("12 — увімкнути жанр (активувати)");
-            Console.WriteLine("13 — зведена таблиця (жанри × місяці та підсумки)");
+            Console.WriteLine("--- Довідник «Жанр» та зведена таблиця ---");
+            Console.WriteLine("18 — показати довідник жанрів");
+            Console.WriteLine("19 — додати жанр до довідника");
+            Console.WriteLine("20 — вимкнути жанр (деактивувати)");
+            Console.WriteLine("21 — увімкнути жанр (активувати)");
+            Console.WriteLine("22 — зведена таблиця (жанри × місяці та підсумки)");
+            Console.WriteLine("--- Додаткові модулі та розрахунки ---");
+            Console.WriteLine("9  — довідка про програму та сутність");
+            Console.WriteLine("10 — таблиця вартості квитків (табулювання)");
+            Console.WriteLine("11 — таблиця продажів квитків за секторами та днями");
+            Console.WriteLine("12 — додати вартість квитка (масив цін)");
+            Console.WriteLine("13 — показати таблицю введених цін");
+            Console.WriteLine("14 — видалити запис ціни за номером");
+            Console.WriteLine("15 — показати статистику цін");
+            Console.WriteLine("16 — заповнити декілька цін підряд");
+            Console.WriteLine("17 — дослід: значимий тип vs посилальний тип");
             Console.WriteLine("0  — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -562,7 +624,7 @@ namespace Theater
             string name = ReadMeaningfulText("Введіть назву нового жанру: ", minLength: 2, allowDigits: false);
             if (!IsValidNameOrTitle(name, minLetters: 2))
             {
-                Console.WriteLine("Помилка: назва жанру має містити щонайменше 2 літери та не містити цифр або спецсимволів.");
+                Console.WriteLine("Помилка: назва жанру має містити щонайменше 2 літери.");
                 return;
             }
 
@@ -1071,7 +1133,7 @@ namespace Theater
                     return normalized;
                 }
 
-                Console.WriteLine($"Помилка: введіть змістовний текст (мінімум {minLength} значущі символи, без зайвих спецсимволів).");
+                Console.WriteLine($"Помилка: введіть змістовний текст (мінімум {minLength} символи).");
             }
         }
 
@@ -1104,12 +1166,12 @@ namespace Theater
             while (true)
             {
                 Console.Write(prompt);
-                string input = NormalizeWhitespace(Console.ReadLine());
-                if (input.Length == 0)
+                string raw = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(raw))
                 {
                     return currentValue;
                 }
-                if (!double.TryParse(input, out double value))
+                if (!TryParseFlexibleDouble(raw, out double value))
                 {
                     Console.WriteLine("Помилка: введено не число. Спробуйте ще раз.");
                     continue;
@@ -1151,7 +1213,7 @@ namespace Theater
                 {
                     return normalized;
                 }
-                Console.WriteLine($"Помилка: введіть змістовний рядок (мінімум {minLength} значущі символи, без порожніх або випадкових символів).");
+                Console.WriteLine($"Помилка: введіть змістовний рядок (мінімум {minLength} символи).");
             }
         }
 
@@ -1169,13 +1231,253 @@ namespace Theater
             }
         }
 
+        static void AddValue(double[] values, ref int count, double newValue, int capacity)
+        {
+            if (count >= capacity)
+            {
+                Console.WriteLine("Помилка: масив заповнений, місця більше немає.");
+                return;
+            }
+
+            values[count] = newValue;
+            count++;
+        }
+
+        static void FillPricesFromInput(double[] values, ref int count, int itemsToAdd, int capacity)
+        {
+            for (int i = 0; i < itemsToAdd; i++)
+            {
+                if (count >= capacity)
+                {
+                    Console.WriteLine("Досягнуто максимальної місткості масиву.");
+                    break;
+                }
+
+                double price = ReadDouble($"Введіть ціну квитка #{count + 1}: ", 10, 10000);
+                AddValue(values, ref count, price, capacity);
+            }
+        }
+
+        static void PrintPricesTable(double[] values, int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Список цін квитків порожній.");
+                return;
+            }
+
+            Console.WriteLine($"{FitCell("№", 5, alignRight: true)} | {FitCell("Ціна квитка (грн)", 18, alignRight: true)}");
+            Console.WriteLine(new string('-', 26));
+
+            for (int i = 0; i < count; i++)
+            {
+                Console.WriteLine($"{FitCell((i + 1).ToString(), 5, alignRight: true)} | {FitCell(values[i].ToString("F2"), 18, alignRight: true)}");
+            }
+        }
+
+        static void RemoveAt(double[] values, ref int count, int index)
+        {
+            if (index < 0 || index >= count)
+            {
+                Console.WriteLine("Помилка: некоректний номер елемента для видалення.");
+                return;
+            }
+
+            double removedValue = values[index];
+
+            for (int i = index; i < count - 1; i++)
+            {
+                values[i] = values[i + 1];
+            }
+
+            values[count - 1] = 0;
+            count--;
+            Console.WriteLine($"Запис №{index + 1} ({removedValue:F2} грн) видалено. Залишилось записів: {count}");
+        }
+
+        static void CalculateStatistics(double[] values, int count, out double sum, out double average)
+        {
+            sum = 0;
+            for (int i = 0; i < count; i++)
+            {
+                sum += values[i];
+            }
+            average = count > 0 ? sum / count : 0;
+        }
+
+        static void FindMaxPrice(double[] values, int count, out double maxValue, out int maxIndex)
+        {
+            if (count <= 0)
+            {
+                maxValue = 0;
+                maxIndex = -1;
+                return;
+            }
+
+            maxValue = values[0];
+            maxIndex = 0;
+
+            for (int i = 1; i < count; i++)
+            {
+                if (values[i] > maxValue)
+                {
+                    maxValue = values[i];
+                    maxIndex = i;
+                }
+            }
+        }
+
+        static void ShowStatistics(double[] values, int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Немає даних для розрахунку статистики (масив порожній).");
+                return;
+            }
+
+            CalculateStatistics(values, count, out double totalSum, out double avgPrice);
+            FindMaxPrice(values, count, out double maxPrice, out int maxIdx);
+
+            Console.WriteLine("=== Статистика вартості квитків ===");
+            Console.WriteLine($"Кількість квитків:   {count}");
+            Console.WriteLine($"Загальна сума:       {totalSum:F2} грн");
+            Console.WriteLine($"Середня ціна:        {avgPrice:F2} грн");
+            Console.WriteLine($"Найдорожчий квиток:  {maxPrice:F2} грн (запис №{maxIdx + 1})");
+        }
+
+        static void RunExperiment()
+        {
+            Console.WriteLine("=== Дослід: передавання значимого (int) та посилального (int[]) типів ===\n");
+
+            int ticketQuota = 50;
+            Console.WriteLine($"[int] До виклику методу:    ticketQuota = {ticketQuota}");
+            TryChangeIntByValue(ticketQuota);
+            Console.WriteLine($"[int] Після виклику методу: ticketQuota = {ticketQuota} (не змінилося, бо передалася копія)\n");
+
+            int[] sectorSeats = { 50, 70, 90 };
+            Console.WriteLine($"[int[]] До виклику методу:    sectorSeats[0] = {sectorSeats[0]}");
+            ChangeArrayElement(sectorSeats);
+            Console.WriteLine($"[int[]] Після виклику методу: sectorSeats[0] = {sectorSeats[0]} (змінилося, бо передалося посилання на масив)");
+        }
+
+        static void TryChangeIntByValue(int value)
+        {
+            value += 100;
+        }
+
+        static void ChangeArrayElement(int[] array)
+        {
+            array[0] += 100;
+        }
+
+        static void ShowAbout()
+        {
+            Console.WriteLine("Тема проєкту: 24. Театр");
+            Console.WriteLine("Сутності: Користувач, Вистава, Жанр (довідник).");
+            Console.WriteLine("Підсумкова величина: найкасовіші вистави сезону.");
+            Console.WriteLine("\nПоля головної сутності «Вистава» (8 полів):");
+            Console.WriteLine("1. int код — унікальний номер вистави");
+            Console.WriteLine("2. string назва — назва вистави");
+            Console.WriteLine("3. int код_жанру — посилання на довідник «Жанр»");
+            Console.WriteLine("4. string режисер — ПІБ режисера-постановника");
+            Console.WriteLine("5. DateTime дата_й_час — дата та час початку показу");
+            Console.WriteLine("6. int тривалість — тривалість вистави у хвилинах");
+            Console.WriteLine("7. double ціна_квитка — базова вартість одного квитка");
+            Console.WriteLine("8. int продано_квитків — кількість реалізованих квитків");
+        }
+
+        static double CalculateTicketPrice(double basePrice, double coefficient)
+        {
+            return basePrice * coefficient;
+        }
+
+        static void HandleTabulation()
+        {
+            double from = ReadDouble("Введіть початковий коефіцієнт (від 0,5 до 5,0): ", 0.5, 5.0);
+            double to = ReadDouble($"Введіть кінцевий коефіцієнт (від {from:F2} до 10,0): ", from, 10.0);
+            double step = ReadDouble("Введіть крок зміни коефіцієнта (від 0,05 до 2,0): ", 0.05, 2.0);
+
+            Console.WriteLine();
+            ShowTicketCostTable(from, to, step);
+        }
+
+        static void ShowTicketCostTable(double from, double to, double step)
+        {
+            if (step <= 0 || from > to)
+            {
+                Console.WriteLine("Некоректні межі або крок для табулювання.");
+                return;
+            }
+
+            double basePrice = 250.0;
+            Console.WriteLine($"Табулювання вартості квитка (базова ціна: {basePrice:F2} грн)");
+            Console.WriteLine($"{FitCell("Коефіцієнт", 12, alignRight: true)} | {FitCell("Ціна квитка", 14, alignRight: true)} | {FitCell("Збір (5%)", 12, alignRight: true)}");
+            Console.WriteLine(new string('-', 44));
+
+            for (double coef = from; coef <= to + 1e-9; coef += step)
+            {
+                double finalPrice = CalculateTicketPrice(basePrice, coef);
+                double serviceFee = finalPrice * 0.05;
+                Console.WriteLine($"{FitCell(coef.ToString("F2"), 12, alignRight: true)} | {FitCell(finalPrice.ToString("F2"), 14, alignRight: true)} | {FitCell(serviceFee.ToString("F2"), 12, alignRight: true)}");
+            }
+        }
+
+        static void ShowSalesTable()
+        {
+            int rows = ReadInt("Введіть кількість секторів залу (від 1 до 20): ", 1, 20);
+            int cols = ReadInt("Введіть кількість днів показу (від 1 до 14): ", 1, 14);
+
+            Console.WriteLine("\nКількість проданих квитків за секторами (рядки) та днями показу (стовпці):\n");
+
+            int[] colTotals = new int[cols];
+            int grandTotal = 0;
+
+            const int sectorColWidth = 15;
+            const int dayColWidth = 9;
+            const int totalColWidth = 10;
+
+            Console.Write(FitCell("Сектор \\ День", sectorColWidth));
+            for (int col = 1; col <= cols; col++)
+            {
+                Console.Write(FitCell($"День {col}", dayColWidth, alignRight: true));
+            }
+            Console.WriteLine(FitCell("Разом", totalColWidth, alignRight: true));
+            Console.WriteLine(new string('-', sectorColWidth + cols * dayColWidth + totalColWidth));
+
+            for (int row = 1; row <= rows; row++)
+            {
+                int rowTotal = 0;
+                Console.Write(FitCell($"Сектор {row}", sectorColWidth));
+
+                for (int col = 1; col <= cols; col++)
+                {
+                    int ticketsSold = (row * 5) + (col * 3);
+                    rowTotal += ticketsSold;
+                    colTotals[col - 1] += ticketsSold;
+
+                    Console.Write(FitCell(ticketsSold.ToString(), dayColWidth, alignRight: true));
+                }
+
+                grandTotal += rowTotal;
+                Console.WriteLine(FitCell(rowTotal.ToString(), totalColWidth, alignRight: true));
+            }
+
+            Console.WriteLine(new string('-', sectorColWidth + cols * dayColWidth + totalColWidth));
+            Console.Write(FitCell("Всього за день", sectorColWidth));
+            for (int col = 0; col < cols; col++)
+            {
+                Console.Write(FitCell(colTotals[col].ToString(), dayColWidth, alignRight: true));
+            }
+            Console.WriteLine(FitCell(grandTotal.ToString(), totalColWidth, alignRight: true));
+        }
+
         static double ReadDouble(string prompt, double min, double max)
         {
             while (true)
             {
                 Console.Write(prompt);
-                string input = NormalizeWhitespace(Console.ReadLine());
-                if (!double.TryParse(input, out double value))
+                string raw = Console.ReadLine();
+                if (!TryParseFlexibleDouble(raw, out double value))
                 {
                     Console.WriteLine("Помилка: введено не число. Спробуйте ще раз.");
                     continue;
