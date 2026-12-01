@@ -174,6 +174,19 @@ namespace Theater
             return significantChars >= minLength;
         }
 
+        static bool ContainsNormalizedIgnoreCase(string source, string query)
+        {
+            string cleanSource = NormalizeWhitespace(source);
+            string cleanQuery = NormalizeWhitespace(query);
+
+            if (cleanQuery.Length == 0)
+            {
+                return false;
+            }
+
+            return cleanSource.IndexOf(cleanQuery, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         static void ShowMenu()
         {
             Console.WriteLine("=== Театр ===");
@@ -569,7 +582,7 @@ namespace Theater
 
             for (int i = 0; i < perfCount; i++)
             {
-                if (perfTitles[i].Contains(query))
+                if (ContainsNormalizedIgnoreCase(perfTitles[i], query))
                 {
                     if (!headerPrinted)
                     {
