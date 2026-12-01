@@ -174,6 +174,31 @@ namespace Theater
             return significantChars >= minLength;
         }
 
+        static bool IsValidNameOrTitle(string value, int minLetters = 2)
+        {
+            string clean = NormalizeWhitespace(value);
+            if (clean.Length < minLetters)
+            {
+                return false;
+            }
+
+            int letterCount = 0;
+            for (int i = 0; i < clean.Length; i++)
+            {
+                char c = clean[i];
+                if (char.IsLetter(c))
+                {
+                    letterCount++;
+                }
+                else if (c != ' ' && c != '-' && c != '\'' && c != '’' && c != '.')
+                {
+                    return false;
+                }
+            }
+
+            return letterCount >= minLetters;
+        }
+
         static bool ContainsNormalizedIgnoreCase(string source, string query)
         {
             string cleanSource = NormalizeWhitespace(source);
@@ -535,6 +560,12 @@ namespace Theater
             }
 
             string name = ReadMeaningfulText("Введіть назву нового жанру: ", minLength: 2, allowDigits: false);
+            if (!IsValidNameOrTitle(name, minLetters: 2))
+            {
+                Console.WriteLine("Помилка: назва жанру має містити щонайменше 2 літери та не містити цифр або спецсимволів.");
+                return;
+            }
+
             if (IsGenreNameDuplicate(name))
             {
                 Console.WriteLine($"Жанр із такою назвою («{name}») уже існує у довіднику.");
