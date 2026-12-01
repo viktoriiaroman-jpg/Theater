@@ -201,7 +201,6 @@ namespace Theater
             Console.WriteLine("Роботу завершено. До побачення!");
         }
 
-        // Коміт 1: нормалізація рядків із урахуванням незмінності string у C#
         static string NormalizeWhitespace(string input)
         {
             if (string.IsNullOrWhiteSpace(input))
@@ -218,16 +217,60 @@ namespace Theater
             return normalized;
         }
 
+        // Коміт 2: змістова перевірка тексту й аналіз символів у циклі
         static bool IsMeaningfulText(string value, int minLength, bool allowDigits)
         {
             string clean = NormalizeWhitespace(value);
-            return clean.Length >= minLength;
+            if (clean.Length < minLength)
+            {
+                return false;
+            }
+
+            int significantChars = 0;
+            for (int i = 0; i < clean.Length; i++)
+            {
+                char c = clean[i];
+                bool isLetter = char.IsLetter(c);
+                bool isDigit = allowDigits && char.IsDigit(c);
+                bool isAllowedPunctuation = c == ' ' || c == '-' || c == '\'' || c == '’' || c == '.';
+
+                if (!isLetter && !isDigit && !isAllowedPunctuation)
+                {
+                    return false;
+                }
+
+                if (isLetter || isDigit)
+                {
+                    significantChars++;
+                }
+            }
+
+            return significantChars >= minLength;
         }
 
         static bool IsValidNameOrTitle(string value, int minLetters = 2)
         {
             string clean = NormalizeWhitespace(value);
-            return clean.Length >= minLetters;
+            if (clean.Length < minLetters)
+            {
+                return false;
+            }
+
+            int letterCount = 0;
+            for (int i = 0; i < clean.Length; i++)
+            {
+                char c = clean[i];
+                if (char.IsLetter(c))
+                {
+                    letterCount++;
+                }
+                else if (c != ' ' && c != '-' && c != '\'' && c != '’' && c != '.')
+                {
+                    return false;
+                }
+            }
+
+            return letterCount >= minLetters;
         }
 
         static bool ContainsNormalizedIgnoreCase(string source, string query)
@@ -624,7 +667,7 @@ namespace Theater
             string name = ReadMeaningfulText("Введіть назву нового жанру: ", minLength: 2, allowDigits: false);
             if (!IsValidNameOrTitle(name, minLetters: 2))
             {
-                Console.WriteLine("Помилка: назва жанру має містити щонайменше 2 літери.");
+                Console.WriteLine("Помилка: назва жанру має містити щонайменше 2 літери та не містити цифр або спецсимволів.");
                 return;
             }
 
@@ -1133,7 +1176,7 @@ namespace Theater
                     return normalized;
                 }
 
-                Console.WriteLine($"Помилка: введіть змістовний текст (мінімум {minLength} символи).");
+                Console.WriteLine($"Помилка: введіть змістовний текст (мінімум {minLength} значущі символи, без зайвих спецсимволів).");
             }
         }
 
@@ -1213,7 +1256,7 @@ namespace Theater
                 {
                     return normalized;
                 }
-                Console.WriteLine($"Помилка: введіть змістовний рядок (мінімум {minLength} символи).");
+                Console.WriteLine($"Помилка: введіть змістовний рядок (мінімум {minLength} значущі символи, без порожніх або випадкових символів).");
             }
         }
 
