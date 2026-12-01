@@ -272,7 +272,6 @@ namespace Theater
             return letterCount >= minLetters;
         }
 
-        // Коміт 3: пошук без урахування регістру та зайвих пробілів через IndexOf(..., OrdinalIgnoreCase)
         static bool ContainsNormalizedIgnoreCase(string source, string query)
         {
             string cleanSource = NormalizeWhitespace(source);
@@ -286,6 +285,7 @@ namespace Theater
             return cleanSource.IndexOf(cleanQuery, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        // Коміт 4: обрізання задовгих значень із «…» та вирівнювання комірок по ширині стовпців
         static string TruncateWithEllipsis(string text, int maxWidth)
         {
             string safe = NormalizeWhitespace(text);
@@ -299,7 +299,12 @@ namespace Theater
                 return safe;
             }
 
-            return safe.Substring(0, maxWidth);
+            if (maxWidth == 1)
+            {
+                return "…";
+            }
+
+            return safe.Substring(0, maxWidth - 1) + "…";
         }
 
         static string FitCell(string text, int width, bool alignRight = false)
