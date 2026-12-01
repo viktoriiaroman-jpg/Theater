@@ -217,7 +217,6 @@ namespace Theater
             return normalized;
         }
 
-        // Коміт 2: змістова перевірка тексту й аналіз символів у циклі
         static bool IsMeaningfulText(string value, int minLength, bool allowDigits)
         {
             string clean = NormalizeWhitespace(value);
@@ -273,6 +272,7 @@ namespace Theater
             return letterCount >= minLetters;
         }
 
+        // Коміт 3: пошук без урахування регістру та зайвих пробілів через IndexOf(..., OrdinalIgnoreCase)
         static bool ContainsNormalizedIgnoreCase(string source, string query)
         {
             string cleanSource = NormalizeWhitespace(source);
@@ -283,7 +283,7 @@ namespace Theater
                 return false;
             }
 
-            return cleanSource.ToLower().Contains(cleanQuery.ToLower());
+            return cleanSource.IndexOf(cleanQuery, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         static string TruncateWithEllipsis(string text, int maxWidth)
