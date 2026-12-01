@@ -187,6 +187,33 @@ namespace Theater
             return cleanSource.IndexOf(cleanQuery, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        static string TruncateWithEllipsis(string text, int maxWidth)
+        {
+            string safe = NormalizeWhitespace(text);
+            if (maxWidth <= 0)
+            {
+                return string.Empty;
+            }
+
+            if (safe.Length <= maxWidth)
+            {
+                return safe;
+            }
+
+            if (maxWidth == 1)
+            {
+                return "…";
+            }
+
+            return safe.Substring(0, maxWidth - 1) + "…";
+        }
+
+        static string FitCell(string text, int width, bool alignRight = false)
+        {
+            string fitted = TruncateWithEllipsis(text, width);
+            return alignRight ? fitted.PadLeft(width) : fitted.PadRight(width);
+        }
+
         static void ShowMenu()
         {
             Console.WriteLine("=== Театр ===");
@@ -261,26 +288,25 @@ namespace Theater
                 : "=== Зведена таблиця: сума каси, грн (жанр × місяць) ===");
             Console.WriteLine();
 
-            Console.Write($"{"Жанр",-18}");
+            const int genreColWidth = 18;
+            const int monthColWidth = 7;
+            const int totalColWidth = 10;
+
+            Console.Write(FitCell("Жанр", genreColWidth));
             for (int j = 0; j < cols; j++)
             {
-                Console.Write($"{MonthShortNames[j],7}");
+                Console.Write(FitCell(MonthShortNames[j], monthColWidth, alignRight: true));
             }
-            Console.WriteLine($"{"Разом",10}");
+            Console.WriteLine(FitCell("Разом", totalColWidth, alignRight: true));
 
-            int lineWidth = 18 + cols * 7 + 10;
+            int lineWidth = genreColWidth + cols * monthColWidth + totalColWidth;
             Console.WriteLine(new string('-', lineWidth));
 
             for (int i = 0; i < rows; i++)
             {
                 double rowTotal = 0;
-                string label = genreActive[i] ? genreNames[i] : $"{genreNames[i]}*";
-                if (label.Length > 17)
-                {
-                    label = label.Substring(0, 17);
-                }
-
-                Console.Write($"{label,-18}");
+                string rawLabel = genreActive[i] ? genreNames[i] : $"{genreNames[i]}*";
+                Console.Write(FitCell(rawLabel, genreColWidth));
 
                 for (int j = 0; j < cols; j++)
                 {
@@ -290,48 +316,48 @@ namespace Theater
 
                     if (mode == 0)
                     {
-                        Console.Write($"{(int)Math.Round(cell),7}");
+                        Console.Write(FitCell(((int)Math.Round(cell)).ToString(), monthColWidth, alignRight: true));
                     }
                     else
                     {
-                        Console.Write($"{cell,7:F0}");
+                        Console.Write(FitCell(cell.ToString("F0"), monthColWidth, alignRight: true));
                     }
                 }
 
                 sumOfRowTotals += rowTotal;
                 if (mode == 0)
                 {
-                    Console.WriteLine($"{(int)Math.Round(rowTotal),10}");
+                    Console.WriteLine(FitCell(((int)Math.Round(rowTotal)).ToString(), totalColWidth, alignRight: true));
                 }
                 else
                 {
-                    Console.WriteLine($"{rowTotal,10:F2}");
+                    Console.WriteLine(FitCell(rowTotal.ToString("F2"), totalColWidth, alignRight: true));
                 }
             }
 
             Console.WriteLine(new string('-', lineWidth));
-            Console.Write($"{"Разом за міс.",-18}");
+            Console.Write(FitCell("Разом за міс.", genreColWidth));
 
             for (int j = 0; j < cols; j++)
             {
                 sumOfColTotals += colTotals[j];
                 if (mode == 0)
                 {
-                    Console.Write($"{(int)Math.Round(colTotals[j]),7}");
+                    Console.Write(FitCell(((int)Math.Round(colTotals[j])).ToString(), monthColWidth, alignRight: true));
                 }
                 else
                 {
-                    Console.Write($"{colTotals[j],7:F0}");
+                    Console.Write(FitCell(colTotals[j].ToString("F0"), monthColWidth, alignRight: true));
                 }
             }
 
             if (mode == 0)
             {
-                Console.WriteLine($"{(int)Math.Round(sumOfRowTotals),10}");
+                Console.WriteLine(FitCell(((int)Math.Round(sumOfRowTotals)).ToString(), totalColWidth, alignRight: true));
             }
             else
             {
-                Console.WriteLine($"{sumOfRowTotals,10:F2}");
+                Console.WriteLine(FitCell(sumOfRowTotals.ToString("F2"), totalColWidth, alignRight: true));
             }
 
             Console.WriteLine();
@@ -487,13 +513,13 @@ namespace Theater
                 return;
             }
 
-            Console.WriteLine($"{"Код",5} | {"Назва жанру",-24} | {"Статус",12}");
+            Console.WriteLine($"{FitCell("Код", 5, alignRight: true)} | {FitCell("Назва жанру", 24)} | {FitCell("Статус", 12)}");
             Console.WriteLine(new string('-', 47));
 
             for (int i = 0; i < genreCount; i++)
             {
                 string status = genreActive[i] ? "Активний" : "Вимкнений";
-                Console.WriteLine($"{genreIds[i],5} | {genreNames[i],-24} | {status,12}");
+                Console.WriteLine($"{FitCell(genreIds[i].ToString(), 5, alignRight: true)} | {FitCell(genreNames[i], 24)} | {FitCell(status, 12)}");
             }
 
             Console.WriteLine(new string('-', 47));
@@ -841,7 +867,16 @@ namespace Theater
 
         static void PrintPerformanceTableHeader()
         {
-            Console.WriteLine($"{"№",4} | {"Назва вистави",-22} | {"Жанр",-14} | {"Режисер",-18} | {"Дата й час",-16} | {"Хв",4} | {"Ціна",8} | {"Продано",7} | {"Каса (грн)",11}");
+            Console.WriteLine(
+                $"{FitCell("№", 4, alignRight: true)} | " +
+                $"{FitCell("Назва вистави", 22)} | " +
+                $"{FitCell("Жанр", 14)} | " +
+                $"{FitCell("Режисер", 18)} | " +
+                $"{FitCell("Дата й час", 16)} | " +
+                $"{FitCell("Хв", 4, alignRight: true)} | " +
+                $"{FitCell("Ціна", 8, alignRight: true)} | " +
+                $"{FitCell("Продано", 7, alignRight: true)} | " +
+                $"{FitCell("Каса (грн)", 11, alignRight: true)}");
             Console.WriteLine(new string('-', 134));
         }
 
@@ -849,12 +884,18 @@ namespace Theater
         {
             double boxOffice = perfTicketPrices[index] * perfTicketsSold[index];
             string genreLabel = GetGenreName(perfGenreIds[index]);
-            if (genreLabel.Length > 14)
-            {
-                genreLabel = genreLabel.Substring(0, 14);
-            }
+            string formattedDate = perfDates[index].ToString("dd.MM.yyyy HH:mm");
 
-            Console.WriteLine($"{perfIds[index],4} | {perfTitles[index],-22} | {genreLabel,-14} | {perfDirectors[index],-18} | {perfDates[index]:dd.MM.yyyy HH:mm} | {perfDurations[index],4} | {perfTicketPrices[index],8:F2} | {perfTicketsSold[index],7} | {boxOffice,11:F2}");
+            Console.WriteLine(
+                $"{FitCell(perfIds[index].ToString(), 4, alignRight: true)} | " +
+                $"{FitCell(perfTitles[index], 22)} | " +
+                $"{FitCell(genreLabel, 14)} | " +
+                $"{FitCell(perfDirectors[index], 18)} | " +
+                $"{FitCell(formattedDate, 16)} | " +
+                $"{FitCell(perfDurations[index].ToString(), 4, alignRight: true)} | " +
+                $"{FitCell(perfTicketPrices[index].ToString("F2"), 8, alignRight: true)} | " +
+                $"{FitCell(perfTicketsSold[index].ToString(), 7, alignRight: true)} | " +
+                $"{FitCell(boxOffice.ToString("F2"), 11, alignRight: true)}");
         }
 
         static void AddPerformance()
