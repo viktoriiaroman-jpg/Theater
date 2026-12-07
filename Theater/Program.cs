@@ -129,6 +129,8 @@ namespace Theater
             string path = PathTo(UsersFileName);
             loadedCount = 0;
             skippedLines = 0;
+            userCount = 0;
+            nextUserId = 1;
 
             if (!File.Exists(path))
             {
@@ -138,7 +140,6 @@ namespace Theater
 
             foundFile = true;
             string[] lines = File.ReadAllLines(path, Encoding.UTF8);
-            userCount = 0;
             int maxId = 0;
 
             for (int i = 0; i < lines.Length; i++)
@@ -225,6 +226,8 @@ namespace Theater
             string path = PathTo(GenresFileName);
             loadedCount = 0;
             skippedLines = 0;
+            genreCount = 0;
+            nextGenreId = 1;
 
             if (!File.Exists(path))
             {
@@ -234,7 +237,6 @@ namespace Theater
 
             foundFile = true;
             string[] lines = File.ReadAllLines(path, Encoding.UTF8);
-            genreCount = 0;
             int maxId = 0;
 
             for (int i = 0; i < lines.Length; i++)
@@ -306,6 +308,8 @@ namespace Theater
             string path = PathTo(PerformancesFileName);
             loadedCount = 0;
             skippedLines = 0;
+            perfCount = 0;
+            nextPerfId = 1;
 
             if (!File.Exists(path))
             {
@@ -315,7 +319,6 @@ namespace Theater
 
             foundFile = true;
             string[] lines = File.ReadAllLines(path, Encoding.UTF8);
-            perfCount = 0;
             int maxId = 0;
 
             for (int i = 0; i < lines.Length; i++)
@@ -413,13 +416,21 @@ namespace Theater
             nextPerfId = maxId + 1;
         }
 
+        static void RebindCurrentUserAfterReload()
+        {
+            if (currentUserIndex >= 0 && currentUserIndex < userCount)
+            {
+                return;
+            }
+
+            currentUserIndex = -1;
+        }
+
         static void LoadAllFromFiles(bool verbose = true)
         {
             LoadUsersFromFile(out bool foundUsers, out int uLoaded, out int uSkipped);
             if (!foundUsers)
             {
-                userCount = 0;
-                nextUserId = 1;
                 SeedDefaultUsers();
                 if (verbose)
                 {
@@ -428,14 +439,12 @@ namespace Theater
             }
             else if (verbose)
             {
-                Console.WriteLine($"Користувачі: завантажено {uLoaded}, пропущено битих рядків: {uSkipped} ({PathTo(UsersFileName)})");
+                Console.WriteLine($"Користувачі: завантажено {uLoaded}, пропущено битих рядків: {uSkipped}, наступний ID: {nextUserId} ({PathTo(UsersFileName)})");
             }
 
             LoadGenresFromFile(out bool foundGenres, out int gLoaded, out int gSkipped);
             if (!foundGenres)
             {
-                genreCount = 0;
-                nextGenreId = 1;
                 SeedDefaultGenres();
                 if (verbose)
                 {
@@ -444,14 +453,12 @@ namespace Theater
             }
             else if (verbose)
             {
-                Console.WriteLine($"Жанри:       завантажено {gLoaded}, пропущено битих рядків: {gSkipped} ({PathTo(GenresFileName)})");
+                Console.WriteLine($"Жанри:       завантажено {gLoaded}, пропущено битих рядків: {gSkipped}, наступний ID: {nextGenreId} ({PathTo(GenresFileName)})");
             }
 
             LoadPerformancesFromFile(out bool foundPerfs, out int pLoaded, out int pSkipped);
             if (!foundPerfs)
             {
-                perfCount = 0;
-                nextPerfId = 1;
                 if (verbose)
                 {
                     Console.WriteLine($"Файл «{PerformancesFileName}» ще не створено ({PathTo(PerformancesFileName)}) — сховище вистав порожнє.");
@@ -459,8 +466,10 @@ namespace Theater
             }
             else if (verbose)
             {
-                Console.WriteLine($"Вистави:     завантажено {pLoaded}, пропущено битих рядків: {pSkipped} ({PathTo(PerformancesFileName)})");
+                Console.WriteLine($"Вистави:     завантажено {pLoaded}, пропущено битих рядків: {pSkipped}, наступний ID: {nextPerfId} ({PathTo(PerformancesFileName)})");
             }
+
+            RebindCurrentUserAfterReload();
         }
 
         static bool IsAdmin()
@@ -776,6 +785,11 @@ namespace Theater
                             if (EnsureAdminAccess("завантаження даних із файлу"))
                             {
                                 LoadAllFromFiles(verbose: true);
+                                if (currentUserIndex < 0)
+                                {
+                                    Console.WriteLine("Увага: після перезавантаження даних виконайте повторний вхід в акаунт.");
+                                    sessionRunning = false;
+                                }
                             }
                             Pause();
                             break;
