@@ -38,9 +38,9 @@ namespace Theater
         static int genreCount = 0;
         static int nextGenreId = 1;
 
-        const string UsersFileName = "users.txt";
-        const string GenresFileName = "genres.txt";
-        const string PerformancesFileName = "performances.txt";
+        const string UsersFileName = "theater_users.txt";
+        const string GenresFileName = "theater_genres.txt";
+        const string PerformancesFileName = "theater_performances.txt";
 
         static readonly string[] MonthShortNames =
         {
@@ -53,13 +53,13 @@ namespace Theater
             return Path.Combine(AppContext.BaseDirectory, name);
         }
 
-        static string SanitizeField(string text)
+        static string SanitizeField(string value)
         {
-            string clean = NormalizeWhitespace(text);
-            return clean.Replace(";", ",").Replace("\r", " ").Replace("\n", " ");
+            string clean = NormalizeWhitespace(value);
+            return clean.Replace(';', ',').Replace("\r", " ").Replace("\n", " ");
         }
 
-        static string UserToLine(int i)
+        static string UserRecordToLine(int i)
         {
             return userIds[i] + ";" +
                    SanitizeField(userLogins[i]) + ";" +
@@ -68,14 +68,14 @@ namespace Theater
                    (userActive[i] ? "1" : "0");
         }
 
-        static string GenreToLine(int i)
+        static string GenreRecordToLine(int i)
         {
             return genreIds[i] + ";" +
                    SanitizeField(genreNames[i]) + ";" +
                    (genreActive[i] ? "1" : "0");
         }
 
-        static string PerformanceToLine(int i)
+        static string PerformanceRecordToLine(int i)
         {
             return perfIds[i] + ";" +
                    SanitizeField(perfTitles[i]) + ";" +
@@ -85,6 +85,382 @@ namespace Theater
                    perfDurations[i] + ";" +
                    perfTicketPrices[i].ToString(CultureInfo.InvariantCulture) + ";" +
                    perfTicketsSold[i];
+        }
+
+        static void SaveAllToFiles(bool verbose = true)
+        {
+            string usersPath = PathTo(UsersFileName);
+            string genresPath = PathTo(GenresFileName);
+            string perfsPath = PathTo(PerformancesFileName);
+
+            string[] userLines = new string[userCount];
+            for (int i = 0; i < userCount; i++)
+            {
+                userLines[i] = UserRecordToLine(i);
+            }
+
+            string[] genreLines = new string[genreCount];
+            for (int i = 0; i < genreCount; i++)
+            {
+                genreLines[i] = GenreRecordToLine(i);
+            }
+
+            string[] perfLines = new string[perfCount];
+            for (int i = 0; i < perfCount; i++)
+            {
+                perfLines[i] = PerformanceRecordToLine(i);
+            }
+
+            File.WriteAllLines(usersPath, userLines, Encoding.UTF8);
+            File.WriteAllLines(genresPath, genreLines, Encoding.UTF8);
+            File.WriteAllLines(perfsPath, perfLines, Encoding.UTF8);
+
+            if (verbose)
+            {
+                Console.WriteLine("Дані успішно збережено у файли (UTF-8):");
+                Console.WriteLine($"  Користувачі ({userCount}): {usersPath}");
+                Console.WriteLine($"  Жанри ({genreCount}):       {genresPath}");
+                Console.WriteLine($"  Вистави ({perfCount}):     {perfsPath}");
+            }
+        }
+
+        static void LoadUsersFromFile(out bool foundFile, out int loadedCount, out int skippedLines)
+        {
+            string path = PathTo(UsersFileName);
+            loadedCount = 0;
+            skippedLines = 0;
+
+            if (!File.Exists(path))
+            {
+                foundFile = false;
+                return;
+            }
+
+            foundFile = true;
+            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+            userCount = 0;
+            int maxId = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(lines[i]))
+                {
+                    continue;
+                }
+
+                if (userCount >= UserCapacity)
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 5)
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) || id <= 0)
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                string login = NormalizeWhitespace(parts[1]);
+                if (login.Length < 3)
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int hash))
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                string role = NormalizeWhitespace(parts[3]).ToLowerInvariant();
+                if (role != "admin" && role != "user")
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                string activeRaw = NormalizeWhitespace(parts[4]).ToLowerInvariant();
+                bool active;
+                if (activeRaw == "1" || activeRaw == "true")
+                {
+                    active = true;
+                }
+                else if (activeRaw == "0" || activeRaw == "false")
+                {
+                    active = false;
+                }
+                else
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                userIds[userCount] = id;
+                userLogins[userCount] = login;
+                userPasswordHashes[userCount] = hash;
+                userRoles[userCount] = role;
+                userActive[userCount] = active;
+                userCount++;
+                loadedCount++;
+
+                if (id > maxId)
+                {
+                    maxId = id;
+                }
+            }
+
+            nextUserId = maxId + 1;
+        }
+
+        static void LoadGenresFromFile(out bool foundFile, out int loadedCount, out int skippedLines)
+        {
+            string path = PathTo(GenresFileName);
+            loadedCount = 0;
+            skippedLines = 0;
+
+            if (!File.Exists(path))
+            {
+                foundFile = false;
+                return;
+            }
+
+            foundFile = true;
+            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+            genreCount = 0;
+            int maxId = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(lines[i]))
+                {
+                    continue;
+                }
+
+                if (genreCount >= GenreCapacity)
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 3)
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) || id <= 0)
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                string name = NormalizeWhitespace(parts[1]);
+                if (!IsValidNameOrTitle(name, minLetters: 2))
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                string activeRaw = NormalizeWhitespace(parts[2]).ToLowerInvariant();
+                bool active;
+                if (activeRaw == "1" || activeRaw == "true")
+                {
+                    active = true;
+                }
+                else if (activeRaw == "0" || activeRaw == "false")
+                {
+                    active = false;
+                }
+                else
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                genreIds[genreCount] = id;
+                genreNames[genreCount] = name;
+                genreActive[genreCount] = active;
+                genreCount++;
+                loadedCount++;
+
+                if (id > maxId)
+                {
+                    maxId = id;
+                }
+            }
+
+            nextGenreId = maxId + 1;
+        }
+
+        static void LoadPerformancesFromFile(out bool foundFile, out int loadedCount, out int skippedLines)
+        {
+            string path = PathTo(PerformancesFileName);
+            loadedCount = 0;
+            skippedLines = 0;
+
+            if (!File.Exists(path))
+            {
+                foundFile = false;
+                return;
+            }
+
+            foundFile = true;
+            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+            perfCount = 0;
+            int maxId = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(lines[i]))
+                {
+                    continue;
+                }
+
+                if (perfCount >= Capacity)
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 8)
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) || id <= 0)
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                string title = NormalizeWhitespace(parts[1]);
+                if (!IsMeaningfulText(title, minLength: 2, allowDigits: true))
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int genreId) || genreId <= 0)
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                string director = NormalizeWhitespace(parts[3]);
+                if (!IsMeaningfulText(director, minLength: 2, allowDigits: false))
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                if (!DateTime.TryParseExact(
+                    NormalizeWhitespace(parts[4]),
+                    "dd.MM.yyyy HH:mm",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out DateTime dt))
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[5], NumberStyles.Integer, CultureInfo.InvariantCulture, out int duration) || duration < 30 || duration > 360)
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                if (!double.TryParse(parts[6], NumberStyles.Float, CultureInfo.InvariantCulture, out double price) || price < 50 || price > 10000)
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[7], NumberStyles.Integer, CultureInfo.InvariantCulture, out int sold) || sold < 0 || sold > 2000)
+                {
+                    skippedLines++;
+                    continue;
+                }
+
+                perfIds[perfCount] = id;
+                perfTitles[perfCount] = title;
+                perfGenreIds[perfCount] = genreId;
+                perfDirectors[perfCount] = director;
+                perfDates[perfCount] = dt;
+                perfDurations[perfCount] = duration;
+                perfTicketPrices[perfCount] = price;
+                perfTicketsSold[perfCount] = sold;
+                perfCount++;
+                loadedCount++;
+
+                if (id > maxId)
+                {
+                    maxId = id;
+                }
+            }
+
+            nextPerfId = maxId + 1;
+        }
+
+        static void LoadAllFromFiles(bool verbose = true)
+        {
+            LoadUsersFromFile(out bool foundUsers, out int uLoaded, out int uSkipped);
+            if (!foundUsers)
+            {
+                userCount = 0;
+                nextUserId = 1;
+                SeedDefaultUsers();
+                if (verbose)
+                {
+                    Console.WriteLine($"Файл «{UsersFileName}» не знайдено ({PathTo(UsersFileName)}) — завантажено стандартних користувачів.");
+                }
+            }
+            else if (verbose)
+            {
+                Console.WriteLine($"Користувачі: завантажено {uLoaded}, пропущено битих рядків: {uSkipped} ({PathTo(UsersFileName)})");
+            }
+
+            LoadGenresFromFile(out bool foundGenres, out int gLoaded, out int gSkipped);
+            if (!foundGenres)
+            {
+                genreCount = 0;
+                nextGenreId = 1;
+                SeedDefaultGenres();
+                if (verbose)
+                {
+                    Console.WriteLine($"Файл «{GenresFileName}» не знайдено ({PathTo(GenresFileName)}) — завантажено стандартний довідник жанрів.");
+                }
+            }
+            else if (verbose)
+            {
+                Console.WriteLine($"Жанри:       завантажено {gLoaded}, пропущено битих рядків: {gSkipped} ({PathTo(GenresFileName)})");
+            }
+
+            LoadPerformancesFromFile(out bool foundPerfs, out int pLoaded, out int pSkipped);
+            if (!foundPerfs)
+            {
+                perfCount = 0;
+                nextPerfId = 1;
+                if (verbose)
+                {
+                    Console.WriteLine($"Файл «{PerformancesFileName}» ще не створено ({PathTo(PerformancesFileName)}) — сховище вистав порожнє.");
+                }
+            }
+            else if (verbose)
+            {
+                Console.WriteLine($"Вистави:     завантажено {pLoaded}, пропущено битих рядків: {pSkipped} ({PathTo(PerformancesFileName)})");
+            }
         }
 
         static bool IsAdmin()
@@ -151,35 +527,6 @@ namespace Theater
             return -1;
         }
 
-        static string ReadPassword(string prompt)
-        {
-            Console.Write(prompt);
-            string password = string.Empty;
-
-            while (true)
-            {
-                ConsoleKeyInfo key = Console.ReadKey(true);
-                if (key.Key == ConsoleKey.Enter)
-                {
-                    Console.WriteLine();
-                    return password;
-                }
-
-                if (key.Key == ConsoleKey.Backspace)
-                {
-                    if (password.Length > 0)
-                    {
-                        password = password.Substring(0, password.Length - 1);
-                        Console.Write("\b \b");
-                    }
-                    continue;
-                }
-
-                password += key.KeyChar;
-                Console.Write("*");
-            }
-        }
-
         static bool RegisterNewUser()
         {
             if (userCount >= UserCapacity)
@@ -195,11 +542,16 @@ namespace Theater
                 return false;
             }
 
-            string password = ReadPassword("Придумайте пароль (мінімум 4 символи): ");
-            if (password.Length < 4)
+            string password;
+            while (true)
             {
+                Console.Write("Придумайте пароль (мінімум 4 символи): ");
+                password = Console.ReadLine() ?? string.Empty;
+                if (password.Length >= 4)
+                {
+                    break;
+                }
                 Console.WriteLine("Помилка: пароль має містити щонайменше 4 символи.");
-                return false;
             }
 
             userIds[userCount] = nextUserId++;
@@ -219,20 +571,26 @@ namespace Theater
         {
             if (userCount == 0)
             {
-                Console.WriteLine("Неправильний логін або пароль.");
+                Console.WriteLine("У системі ще немає користувачів.");
                 return false;
             }
 
             Console.Write("Введіть логін: ");
             string login = NormalizeWhitespace(Console.ReadLine());
-            string password = ReadPassword("Введіть пароль: ");
+            Console.Write("Введіть пароль: ");
+            string password = Console.ReadLine() ?? string.Empty;
 
             int idx = FindUserIndexByLogin(login);
-            int inputHash = PasswordHash(password);
-
-            if (idx < 0 || !userActive[idx] || userPasswordHashes[idx] != inputHash)
+            if (idx < 0 || !userActive[idx])
             {
-                Console.WriteLine("Неправильний логін або пароль.");
+                Console.WriteLine("Помилка входу: невірний логін або акаунт вимкнено.");
+                return false;
+            }
+
+            int inputHash = PasswordHash(password);
+            if (userPasswordHashes[idx] != inputHash)
+            {
+                Console.WriteLine("Помилка входу: невірний пароль.");
                 return false;
             }
 
@@ -341,8 +699,9 @@ namespace Theater
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
 
-            SeedDefaultUsers();
-            SeedDefaultGenres();
+            Console.WriteLine("=== Автозавантаження даних при старті застосунку «Театр» ===");
+            LoadAllFromFiles(verbose: true);
+            Pause();
 
             double[] ticketPrices = new double[Capacity];
             int count = 0;
