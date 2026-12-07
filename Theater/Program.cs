@@ -1744,6 +1744,10 @@ namespace Theater
             Console.WriteLine("Тема проєкту: 24. Театр");
             Console.WriteLine("Сутності: Користувач, Вистава, Жанр (довідник).");
             Console.WriteLine("Підсумкова величина: найкасовіші вистави сезону.");
+            Console.WriteLine("\nТретя сутність «Користувач» (паралельні масиви фіксованої довжини):");
+            Console.WriteLine("- int код, string логін, int хеш_пароля, string роль (admin/user), bool активний");
+            Console.WriteLine("- Пароль зберігається у вигляді числового відбитка (hash = hash * 31 + (int)c).");
+            Console.WriteLine("- Латиниця в UTF-8 займає 1 байт на символ, кирилиця — 2 байти (Length != GetByteCount).");
             Console.WriteLine("\nПоля головної сутності «Вистава» (8 полів):");
             Console.WriteLine("1. int код — унікальний номер вистави");
             Console.WriteLine("2. string назва — назва вистави");
