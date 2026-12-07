@@ -765,14 +765,17 @@ namespace Theater
                             break;
 
                         case "7":
-                            ShowPerformanceSummary();
+                            if (EnsureAdminAccess("збереження даних у файл"))
+                            {
+                                SaveAllToFiles(verbose: true);
+                            }
                             Pause();
                             break;
 
                         case "8":
-                            if (EnsureAdminAccess("заповнення тестовими даними"))
+                            if (EnsureAdminAccess("завантаження даних із файлу"))
                             {
-                                SeedPerformances();
+                                LoadAllFromFiles(verbose: true);
                             }
                             Pause();
                             break;
@@ -892,6 +895,19 @@ namespace Theater
 
                         case "23":
                             ShowEncodingResearch();
+                            Pause();
+                            break;
+
+                        case "24":
+                            ShowPerformanceSummary();
+                            Pause();
+                            break;
+
+                        case "25":
+                            if (EnsureAdminAccess("заповнення тестовими даними"))
+                            {
+                                SeedPerformances();
+                            }
                             Pause();
                             break;
 
@@ -1072,10 +1088,17 @@ namespace Theater
                 Console.WriteLine("5  — змінити виставу за номером [admin]");
                 Console.WriteLine("6  — видалити виставу за номером [admin]");
             }
-            Console.WriteLine("7  — підсумки за виставами (один прохід)");
+            Console.WriteLine("--- Робота з текстовими файлами (ЛР №15) ---");
             if (admin)
             {
-                Console.WriteLine("8  — заповнити тестовими даними (6 вистав) [admin]");
+                Console.WriteLine("7  — зберегти у файл [admin]");
+                Console.WriteLine("8  — завантажити з файлу [admin]");
+            }
+            Console.WriteLine("--- Аналітика та заповнення вистав ---");
+            Console.WriteLine("24 — підсумки за виставами (один прохід)");
+            if (admin)
+            {
+                Console.WriteLine("25 — заповнити тестовими даними (6 вистав) [admin]");
             }
             Console.WriteLine("--- Довідник «Жанр» та зведена таблиця ---");
             Console.WriteLine("18 — показати довідник жанрів");
