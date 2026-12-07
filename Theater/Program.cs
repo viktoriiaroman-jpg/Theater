@@ -6,6 +6,15 @@ namespace Theater
 {
     internal class Program
     {
+        const int UserCapacity = 50;
+        static int[] userIds = new int[UserCapacity];
+        static string[] userLogins = new string[UserCapacity];
+        static int[] userPasswordHashes = new int[UserCapacity];
+        static string[] userRoles = new string[UserCapacity];
+        static bool[] userActive = new bool[UserCapacity];
+        static int userCount = 0;
+        static int nextUserId = 1;
+
         const int Capacity = 100;
         static int[] perfIds = new int[Capacity];
         static string[] perfTitles = new string[Capacity];
@@ -32,11 +41,58 @@ namespace Theater
             "Лип", "Сер", "Вер", "Жов", "Лис", "Гру"
         };
 
+        static int PasswordHash(string password)
+        {
+            int hash = 7;
+            for (int i = 0; i < password.Length; i++)
+            {
+                hash = hash * 31 + (int)password[i];
+            }
+            return hash;
+        }
+
+        static void SeedDefaultUsers()
+        {
+            if (userCount < UserCapacity)
+            {
+                userIds[userCount] = nextUserId++;
+                userLogins[userCount] = "admin";
+                userPasswordHashes[userCount] = PasswordHash("admin123");
+                userRoles[userCount] = "admin";
+                userActive[userCount] = true;
+                userCount++;
+            }
+
+            if (userCount < UserCapacity)
+            {
+                userIds[userCount] = nextUserId++;
+                userLogins[userCount] = "viewer";
+                userPasswordHashes[userCount] = PasswordHash("viewer123");
+                userRoles[userCount] = "user";
+                userActive[userCount] = true;
+                userCount++;
+            }
+        }
+
+        static int FindUserIndexByLogin(string login)
+        {
+            string clean = NormalizeWhitespace(login);
+            for (int i = 0; i < userCount; i++)
+            {
+                if (string.Equals(NormalizeWhitespace(userLogins[i]), clean, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
 
+            SeedDefaultUsers();
             SeedDefaultGenres();
 
             double[] ticketPrices = new double[Capacity];
@@ -285,7 +341,6 @@ namespace Theater
             return cleanSource.IndexOf(cleanQuery, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        // Коміт 4: обрізання задовгих значень із «…» та вирівнювання комірок по ширині стовпців
         static string TruncateWithEllipsis(string text, int maxWidth)
         {
             string safe = NormalizeWhitespace(text);
