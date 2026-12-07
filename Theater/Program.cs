@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.IO;
 using System.Text;
 
 namespace Theater
@@ -37,11 +38,54 @@ namespace Theater
         static int genreCount = 0;
         static int nextGenreId = 1;
 
+        const string UsersFileName = "users.txt";
+        const string GenresFileName = "genres.txt";
+        const string PerformancesFileName = "performances.txt";
+
         static readonly string[] MonthShortNames =
         {
             "Січ", "Лют", "Бер", "Кві", "Тра", "Чер",
             "Лип", "Сер", "Вер", "Жов", "Лис", "Гру"
         };
+
+        static string PathTo(string name)
+        {
+            return Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        static string SanitizeField(string text)
+        {
+            string clean = NormalizeWhitespace(text);
+            return clean.Replace(";", ",").Replace("\r", " ").Replace("\n", " ");
+        }
+
+        static string UserToLine(int i)
+        {
+            return userIds[i] + ";" +
+                   SanitizeField(userLogins[i]) + ";" +
+                   userPasswordHashes[i] + ";" +
+                   SanitizeField(userRoles[i]) + ";" +
+                   (userActive[i] ? "1" : "0");
+        }
+
+        static string GenreToLine(int i)
+        {
+            return genreIds[i] + ";" +
+                   SanitizeField(genreNames[i]) + ";" +
+                   (genreActive[i] ? "1" : "0");
+        }
+
+        static string PerformanceToLine(int i)
+        {
+            return perfIds[i] + ";" +
+                   SanitizeField(perfTitles[i]) + ";" +
+                   perfGenreIds[i] + ";" +
+                   SanitizeField(perfDirectors[i]) + ";" +
+                   perfDates[i].ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) + ";" +
+                   perfDurations[i] + ";" +
+                   perfTicketPrices[i].ToString(CultureInfo.InvariantCulture) + ";" +
+                   perfTicketsSold[i];
+        }
 
         static bool IsAdmin()
         {
@@ -107,6 +151,35 @@ namespace Theater
             return -1;
         }
 
+        static string ReadPassword(string prompt)
+        {
+            Console.Write(prompt);
+            string password = string.Empty;
+
+            while (true)
+            {
+                ConsoleKeyInfo key = Console.ReadKey(true);
+                if (key.Key == ConsoleKey.Enter)
+                {
+                    Console.WriteLine();
+                    return password;
+                }
+
+                if (key.Key == ConsoleKey.Backspace)
+                {
+                    if (password.Length > 0)
+                    {
+                        password = password.Substring(0, password.Length - 1);
+                        Console.Write("\b \b");
+                    }
+                    continue;
+                }
+
+                password += key.KeyChar;
+                Console.Write("*");
+            }
+        }
+
         static bool RegisterNewUser()
         {
             if (userCount >= UserCapacity)
@@ -122,16 +195,11 @@ namespace Theater
                 return false;
             }
 
-            string password;
-            while (true)
+            string password = ReadPassword("Придумайте пароль (мінімум 4 символи): ");
+            if (password.Length < 4)
             {
-                Console.Write("Придумайте пароль (мінімум 4 символи): ");
-                password = Console.ReadLine() ?? string.Empty;
-                if (password.Length >= 4)
-                {
-                    break;
-                }
                 Console.WriteLine("Помилка: пароль має містити щонайменше 4 символи.");
+                return false;
             }
 
             userIds[userCount] = nextUserId++;
@@ -151,26 +219,20 @@ namespace Theater
         {
             if (userCount == 0)
             {
-                Console.WriteLine("У системі ще немає користувачів.");
+                Console.WriteLine("Неправильний логін або пароль.");
                 return false;
             }
 
             Console.Write("Введіть логін: ");
             string login = NormalizeWhitespace(Console.ReadLine());
-            Console.Write("Введіть пароль: ");
-            string password = Console.ReadLine() ?? string.Empty;
+            string password = ReadPassword("Введіть пароль: ");
 
             int idx = FindUserIndexByLogin(login);
-            if (idx < 0 || !userActive[idx])
-            {
-                Console.WriteLine("Помилка входу: невірний логін або акаунт вимкнено.");
-                return false;
-            }
-
             int inputHash = PasswordHash(password);
-            if (userPasswordHashes[idx] != inputHash)
+
+            if (idx < 0 || !userActive[idx] || userPasswordHashes[idx] != inputHash)
             {
-                Console.WriteLine("Помилка входу: невірний пароль.");
+                Console.WriteLine("Неправильний логін або пароль.");
                 return false;
             }
 
