@@ -15,6 +15,8 @@ namespace Theater
         static int userCount = 0;
         static int nextUserId = 1;
 
+        static int currentUserIndex = -1;
+
         const int Capacity = 100;
         static int[] perfIds = new int[Capacity];
         static string[] perfTitles = new string[Capacity];
@@ -87,6 +89,172 @@ namespace Theater
             return -1;
         }
 
+        static bool RegisterNewUser()
+        {
+            if (userCount >= UserCapacity)
+            {
+                Console.WriteLine("Досягнуто ліміт користувачів у масиві.");
+                return false;
+            }
+
+            string login = ReadMeaningfulText("Придумайте логін (мінімум 3 символи): ", minLength: 3, allowDigits: true);
+            if (FindUserIndexByLogin(login) >= 0)
+            {
+                Console.WriteLine($"Користувач із логіном «{login}» уже існує.");
+                return false;
+            }
+
+            string password;
+            while (true)
+            {
+                Console.Write("Придумайте пароль (мінімум 4 символи): ");
+                password = Console.ReadLine() ?? string.Empty;
+                if (password.Length >= 4)
+                {
+                    break;
+                }
+                Console.WriteLine("Помилка: пароль має містити щонайменше 4 символи.");
+            }
+
+            userIds[userCount] = nextUserId++;
+            userLogins[userCount] = login;
+            userPasswordHashes[userCount] = PasswordHash(password);
+            userRoles[userCount] = "user";
+            userActive[userCount] = true;
+
+            currentUserIndex = userCount;
+            userCount++;
+
+            Console.WriteLine($"Реєстрацію завершено! Ви увійшли як «{userLogins[currentUserIndex]}» (роль: {userRoles[currentUserIndex]}).");
+            return true;
+        }
+
+        static bool LoginExistingUser()
+        {
+            if (userCount == 0)
+            {
+                Console.WriteLine("У системі ще немає користувачів.");
+                return false;
+            }
+
+            Console.Write("Введіть логін: ");
+            string login = NormalizeWhitespace(Console.ReadLine());
+            Console.Write("Введіть пароль: ");
+            string password = Console.ReadLine() ?? string.Empty;
+
+            int idx = FindUserIndexByLogin(login);
+            if (idx < 0 || !userActive[idx])
+            {
+                Console.WriteLine("Помилка входу: невірний логін або акаунт вимкнено.");
+                return false;
+            }
+
+            int inputHash = PasswordHash(password);
+            if (userPasswordHashes[idx] != inputHash)
+            {
+                Console.WriteLine("Помилка входу: невірний пароль.");
+                return false;
+            }
+
+            currentUserIndex = idx;
+            Console.WriteLine($"Вхід успішний! Вітаємо, {userLogins[currentUserIndex]} (роль: {userRoles[currentUserIndex]}).");
+            return true;
+        }
+
+        static bool AuthenticateUser()
+        {
+            while (true)
+            {
+                Console.WriteLine("=== Вхід у застосунок «Театр» ===");
+                Console.WriteLine("1 — Увійти");
+                Console.WriteLine("2 — Зареєструватися");
+                Console.WriteLine("0 — Вихід із програми");
+                Console.Write("Оберіть дію: ");
+
+                string choice = NormalizeWhitespace(Console.ReadLine());
+                Console.WriteLine();
+
+                if (choice == "1")
+                {
+                    if (LoginExistingUser())
+                    {
+                        return true;
+                    }
+                    Pause();
+                }
+                else if (choice == "2")
+                {
+                    if (RegisterNewUser())
+                    {
+                        return true;
+                    }
+                    Pause();
+                }
+                else if (choice == "0")
+                {
+                    return false;
+                }
+                else
+                {
+                    Console.WriteLine("Некоректний вибір. Спробуйте ще раз.");
+                    Pause();
+                }
+            }
+        }
+
+        static void ShowEncodingResearch()
+        {
+            Console.WriteLine("=== Дослідження кодів символів та обсягу тексту (ASCII, Unicode, UTF-8) ===\n");
+
+            string sampleLatin = "Hello";
+            string sampleCyrillic = "Привіт";
+
+            Console.WriteLine($"Приклад латиниці: «{sampleLatin}» -> Length = {sampleLatin.Length}, UTF-8 байтів = {Encoding.UTF8.GetByteCount(sampleLatin)}");
+            Console.WriteLine($"Приклад кирилиці: «{sampleCyrillic}» -> Length = {sampleCyrillic.Length}, UTF-8 байтів = {Encoding.UTF8.GetByteCount(sampleCyrillic)}");
+            Console.WriteLine();
+
+            Console.Write("Введіть текст для аналізу кодових позицій та байтів UTF-8: ");
+            string input = Console.ReadLine() ?? string.Empty;
+            if (input.Length == 0)
+            {
+                Console.WriteLine("Введено порожній рядок.");
+                return;
+            }
+
+            int charCount = input.Length;
+            int utf8Bytes = Encoding.UTF8.GetByteCount(input);
+
+            Console.WriteLine($"\nКількість символів (Length): {charCount}");
+            Console.WriteLine($"Обсяг у UTF-8 (GetByteCount): {utf8Bytes} байтів\n");
+
+            Console.WriteLine($"{FitCell("№", 4, alignRight: true)} | {FitCell("Символ", 8)} | {FitCell("Unicode", 9, alignRight: true)} | {FitCell("Байтів", 7, alignRight: true)} | {FitCell("Таблиця / Діапазон", 24)}");
+            Console.WriteLine(new string('-', 72));
+
+            for (int i = 0; i < input.Length; i++)
+            {
+                char ch = input[i];
+                int code = (int)ch;
+                int bytesForChar = Encoding.UTF8.GetByteCount(new char[] { ch });
+                string standardLabel;
+
+                if (code <= 127)
+                {
+                    standardLabel = "ASCII (0..127)";
+                }
+                else if (code <= 2047)
+                {
+                    standardLabel = "Кирилиця/Євр. (128..2047)";
+                }
+                else
+                {
+                    standardLabel = "Unicode 3+ байт";
+                }
+
+                string displayChar = char.IsControl(ch) ? "[кер.]" : ch.ToString();
+                Console.WriteLine($"{FitCell((i + 1).ToString(), 4, alignRight: true)} | {FitCell(displayChar, 8)} | {FitCell(code.ToString(), 9, alignRight: true)} | {FitCell(bytesForChar.ToString(), 7, alignRight: true)} | {FitCell(standardLabel, 24)}");
+            }
+        }
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
@@ -94,6 +262,12 @@ namespace Theater
 
             SeedDefaultUsers();
             SeedDefaultGenres();
+
+            if (!AuthenticateUser())
+            {
+                Console.WriteLine("Роботу завершено. До побачення!");
+                return;
+            }
 
             double[] ticketPrices = new double[Capacity];
             int count = 0;
@@ -240,6 +414,11 @@ namespace Theater
 
                     case "22":
                         ShowGenreMonthSummaryTable();
+                        Pause();
+                        break;
+
+                    case "23":
+                        ShowEncodingResearch();
                         Pause();
                         break;
 
@@ -420,6 +599,7 @@ namespace Theater
             Console.WriteLine("15 — показати статистику цін");
             Console.WriteLine("16 — заповнити декілька цін підряд");
             Console.WriteLine("17 — дослід: значимий тип vs посилальний тип");
+            Console.WriteLine("23 — дослідження кодів символів та UTF-8");
             Console.WriteLine("0  — вихід");
             Console.Write("Ваш вибір: ");
         }
