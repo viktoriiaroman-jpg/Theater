@@ -43,6 +43,24 @@ namespace Theater
             "Лип", "Сер", "Вер", "Жов", "Лис", "Гру"
         };
 
+        static bool IsAdmin()
+        {
+            return currentUserIndex >= 0 &&
+                   currentUserIndex < userCount &&
+                   string.Equals(userRoles[currentUserIndex], "admin", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static bool EnsureAdminAccess(string actionName)
+        {
+            if (IsAdmin())
+            {
+                return true;
+            }
+
+            Console.WriteLine($"Доступ заборонено: дія «{actionName}» доступна лише користувачу з роллю «admin».");
+            return false;
+        }
+
         static int PasswordHash(string password)
         {
             int hash = 7;
@@ -163,6 +181,7 @@ namespace Theater
 
         static bool AuthenticateUser()
         {
+            currentUserIndex = -1;
             while (true)
             {
                 Console.WriteLine("=== Вхід у застосунок «Театр» ===");
@@ -263,173 +282,214 @@ namespace Theater
             SeedDefaultUsers();
             SeedDefaultGenres();
 
-            if (!AuthenticateUser())
-            {
-                Console.WriteLine("Роботу завершено. До побачення!");
-                return;
-            }
-
             double[] ticketPrices = new double[Capacity];
             int count = 0;
 
-            bool running = true;
+            bool programRunning = true;
 
-            while (running)
+            while (programRunning)
             {
-                ShowMenu();
-                string choice = NormalizeWhitespace(Console.ReadLine());
-                Console.WriteLine();
-
-                switch (choice)
+                if (!AuthenticateUser())
                 {
-                    case "1":
-                        ShowPerformancesTable();
-                        Pause();
-                        break;
+                    programRunning = false;
+                    break;
+                }
 
-                    case "2":
-                        AddPerformance();
-                        Pause();
-                        break;
+                bool sessionRunning = true;
+                while (sessionRunning)
+                {
+                    ShowMenu();
+                    string choice = NormalizeWhitespace(Console.ReadLine());
+                    Console.WriteLine();
 
-                    case "3":
-                        SearchByTitleSubstring();
-                        Pause();
-                        break;
+                    switch (choice)
+                    {
+                        case "1":
+                            ShowPerformancesTable();
+                            Pause();
+                            break;
 
-                    case "4":
-                        SearchByPriceRange();
-                        Pause();
-                        break;
+                        case "2":
+                            if (EnsureAdminAccess("додавання вистави"))
+                            {
+                                AddPerformance();
+                            }
+                            Pause();
+                            break;
 
-                    case "5":
-                        EditPerformance();
-                        Pause();
-                        break;
+                        case "3":
+                            SearchByTitleSubstring();
+                            Pause();
+                            break;
 
-                    case "6":
-                        DeletePerformance();
-                        Pause();
-                        break;
+                        case "4":
+                            SearchByPriceRange();
+                            Pause();
+                            break;
 
-                    case "7":
-                        ShowPerformanceSummary();
-                        Pause();
-                        break;
+                        case "5":
+                            if (EnsureAdminAccess("редагування вистави"))
+                            {
+                                EditPerformance();
+                            }
+                            Pause();
+                            break;
 
-                    case "8":
-                        SeedPerformances();
-                        Pause();
-                        break;
+                        case "6":
+                            if (EnsureAdminAccess("видалення вистави"))
+                            {
+                                DeletePerformance();
+                            }
+                            Pause();
+                            break;
 
-                    case "9":
-                        ShowAbout();
-                        Pause();
-                        break;
+                        case "7":
+                            ShowPerformanceSummary();
+                            Pause();
+                            break;
 
-                    case "10":
-                        HandleTabulation();
-                        Pause();
-                        break;
+                        case "8":
+                            if (EnsureAdminAccess("заповнення тестовими даними"))
+                            {
+                                SeedPerformances();
+                            }
+                            Pause();
+                            break;
 
-                    case "11":
-                        ShowSalesTable();
-                        Pause();
-                        break;
+                        case "9":
+                            ShowAbout();
+                            Pause();
+                            break;
 
-                    case "12":
-                        double newPrice = ReadDouble("Введіть вартість квитка (від 10 до 10000 грн): ", 10, 10000);
-                        int countBefore = count;
-                        AddValue(ticketPrices, ref count, newPrice, Capacity);
-                        if (count > countBefore)
-                        {
-                            Console.WriteLine($"Успішно додано! Поточна кількість записів у Main: {count}");
-                        }
-                        Pause();
-                        break;
+                        case "10":
+                            HandleTabulation();
+                            Pause();
+                            break;
 
-                    case "13":
-                        PrintPricesTable(ticketPrices, count);
-                        Pause();
-                        break;
+                        case "11":
+                            ShowSalesTable();
+                            Pause();
+                            break;
 
-                    case "14":
-                        if (count == 0)
-                        {
-                            Console.WriteLine("Список порожній, видаляти нічого.");
-                        }
-                        else
-                        {
+                        case "12":
+                            if (EnsureAdminAccess("додавання ціни квитка"))
+                            {
+                                double newPrice = ReadDouble("Введіть вартість квитка (від 10 до 10000 грн): ", 10, 10000);
+                                int countBefore = count;
+                                AddValue(ticketPrices, ref count, newPrice, Capacity);
+                                if (count > countBefore)
+                                {
+                                    Console.WriteLine($"Успішно додано! Поточна кількість записів у Main: {count}");
+                                }
+                            }
+                            Pause();
+                            break;
+
+                        case "13":
                             PrintPricesTable(ticketPrices, count);
-                            int userNumber = ReadInt($"Введіть номер запису для видалення (від 1 до {count}): ", 1, count);
-                            RemoveAt(ticketPrices, ref count, userNumber - 1);
-                        }
-                        Pause();
-                        break;
+                            Pause();
+                            break;
 
-                    case "15":
-                        ShowStatistics(ticketPrices, count);
-                        Pause();
-                        break;
+                        case "14":
+                            if (EnsureAdminAccess("видалення запису ціни"))
+                            {
+                                if (count == 0)
+                                {
+                                    Console.WriteLine("Список порожній, видаляти нічого.");
+                                }
+                                else
+                                {
+                                    PrintPricesTable(ticketPrices, count);
+                                    int userNumber = ReadInt($"Введіть номер запису для видалення (від 1 до {count}): ", 1, count);
+                                    RemoveAt(ticketPrices, ref count, userNumber - 1);
+                                }
+                            }
+                            Pause();
+                            break;
 
-                    case "16":
-                        if (count >= Capacity)
-                        {
-                            Console.WriteLine("Масив цін уже заповнений.");
-                        }
-                        else
-                        {
-                            int itemsToAdd = ReadInt($"Скільки цін квитків ви хочете ввести (від 1 до {Capacity - count})? ", 1, Capacity - count);
-                            Console.WriteLine($"[До виклику методу] Лічильник count у Main = {count}");
-                            FillPricesFromInput(ticketPrices, ref count, itemsToAdd, Capacity);
-                            Console.WriteLine($"[Після виклику методу] Лічильник count у Main = {count}");
-                        }
-                        Pause();
-                        break;
+                        case "15":
+                            ShowStatistics(ticketPrices, count);
+                            Pause();
+                            break;
 
-                    case "17":
-                        RunExperiment();
-                        Pause();
-                        break;
+                        case "16":
+                            if (EnsureAdminAccess("масового введення цін"))
+                            {
+                                if (count >= Capacity)
+                                {
+                                    Console.WriteLine("Масив цін уже заповнений.");
+                                }
+                                else
+                                {
+                                    int itemsToAdd = ReadInt($"Скільки цін квитків ви хочете ввести (від 1 до {Capacity - count})? ", 1, Capacity - count);
+                                    Console.WriteLine($"[До виклику методу] Лічильник count у Main = {count}");
+                                    FillPricesFromInput(ticketPrices, ref count, itemsToAdd, Capacity);
+                                    Console.WriteLine($"[Після виклику методу] Лічильник count у Main = {count}");
+                                }
+                            }
+                            Pause();
+                            break;
 
-                    case "18":
-                        ShowGenresTable();
-                        Pause();
-                        break;
+                        case "17":
+                            RunExperiment();
+                            Pause();
+                            break;
 
-                    case "19":
-                        AddGenre();
-                        Pause();
-                        break;
+                        case "18":
+                            ShowGenresTable();
+                            Pause();
+                            break;
 
-                    case "20":
-                        ToggleGenreActive(false);
-                        Pause();
-                        break;
+                        case "19":
+                            if (EnsureAdminAccess("додавання жанру"))
+                            {
+                                AddGenre();
+                            }
+                            Pause();
+                            break;
 
-                    case "21":
-                        ToggleGenreActive(true);
-                        Pause();
-                        break;
+                        case "20":
+                            if (EnsureAdminAccess("вимкнення жанру"))
+                            {
+                                ToggleGenreActive(false);
+                            }
+                            Pause();
+                            break;
 
-                    case "22":
-                        ShowGenreMonthSummaryTable();
-                        Pause();
-                        break;
+                        case "21":
+                            if (EnsureAdminAccess("увімкнення жанру"))
+                            {
+                                ToggleGenreActive(true);
+                            }
+                            Pause();
+                            break;
 
-                    case "23":
-                        ShowEncodingResearch();
-                        Pause();
-                        break;
+                        case "22":
+                            ShowGenreMonthSummaryTable();
+                            Pause();
+                            break;
 
-                    case "0":
-                        running = false;
-                        break;
+                        case "23":
+                            ShowEncodingResearch();
+                            Pause();
+                            break;
 
-                    default:
-                        Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз.");
-                        Pause();
-                        break;
+                        case "99":
+                            Console.WriteLine("Вихід з акаунта...");
+                            sessionRunning = false;
+                            Console.Clear();
+                            break;
+
+                        case "0":
+                            sessionRunning = false;
+                            programRunning = false;
+                            break;
+
+                        default:
+                            Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз.");
+                            Pause();
+                            break;
+                    }
                 }
             }
 
@@ -573,33 +633,59 @@ namespace Theater
 
         static void ShowMenu()
         {
-            Console.WriteLine("=== Театр ===");
+            string activeLogin = currentUserIndex >= 0 ? userLogins[currentUserIndex] : "гість";
+            string activeRole = currentUserIndex >= 0 ? userRoles[currentUserIndex] : "none";
+            bool admin = IsAdmin();
+
+            Console.WriteLine($"=== Театр | Користувач: {activeLogin} (роль: {activeRole}) ===");
             Console.WriteLine("--- Головна сутність: Вистави ---");
             Console.WriteLine("1  — показати всі вистави");
-            Console.WriteLine("2  — додати виставу");
+            if (admin)
+            {
+                Console.WriteLine("2  — додати виставу [admin]");
+            }
             Console.WriteLine("3  — знайти вистави за частиною назви");
             Console.WriteLine("4  — знайти вистави за діапазоном ціни квитка");
-            Console.WriteLine("5  — змінити виставу за номером");
-            Console.WriteLine("6  — видалити виставу за номером");
+            if (admin)
+            {
+                Console.WriteLine("5  — змінити виставу за номером [admin]");
+                Console.WriteLine("6  — видалити виставу за номером [admin]");
+            }
             Console.WriteLine("7  — підсумки за виставами (один прохід)");
-            Console.WriteLine("8  — заповнити тестовими даними (6 вистав)");
+            if (admin)
+            {
+                Console.WriteLine("8  — заповнити тестовими даними (6 вистав) [admin]");
+            }
             Console.WriteLine("--- Довідник «Жанр» та зведена таблиця ---");
             Console.WriteLine("18 — показати довідник жанрів");
-            Console.WriteLine("19 — додати жанр до довідника");
-            Console.WriteLine("20 — вимкнути жанр (деактивувати)");
-            Console.WriteLine("21 — увімкнути жанр (активувати)");
+            if (admin)
+            {
+                Console.WriteLine("19 — додати жанр до довідника [admin]");
+                Console.WriteLine("20 — вимкнути жанр (деактивувати) [admin]");
+                Console.WriteLine("21 — увімкнути жанр (активувати) [admin]");
+            }
             Console.WriteLine("22 — зведена таблиця (жанри × місяці та підсумки)");
             Console.WriteLine("--- Додаткові модулі та розрахунки ---");
             Console.WriteLine("9  — довідка про програму та сутність");
             Console.WriteLine("10 — таблиця вартості квитків (табулювання)");
             Console.WriteLine("11 — таблиця продажів квитків за секторами та днями");
-            Console.WriteLine("12 — додати вартість квитка (масив цін)");
+            if (admin)
+            {
+                Console.WriteLine("12 — додати вартість квитка (масив цін) [admin]");
+            }
             Console.WriteLine("13 — показати таблицю введених цін");
-            Console.WriteLine("14 — видалити запис ціни за номером");
+            if (admin)
+            {
+                Console.WriteLine("14 — видалити запис ціни за номером [admin]");
+            }
             Console.WriteLine("15 — показати статистику цін");
-            Console.WriteLine("16 — заповнити декілька цін підряд");
+            if (admin)
+            {
+                Console.WriteLine("16 — заповнити декілька цін підряд [admin]");
+            }
             Console.WriteLine("17 — дослід: значимий тип vs посилальний тип");
             Console.WriteLine("23 — дослідження кодів символів та UTF-8");
+            Console.WriteLine("99 — змінити користувача (вихід з акаунта)");
             Console.WriteLine("0  — вихід");
             Console.Write("Ваш вибір: ");
         }
