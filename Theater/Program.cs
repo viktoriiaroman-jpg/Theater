@@ -42,6 +42,10 @@ namespace Theater
         const string GenresFileName = "theater_genres.txt";
         const string PerformancesFileName = "theater_performances.txt";
 
+        // Роздільник CSV та ім'я файлу (ЛР №16)
+        const string CsvSeparator = ";";
+        const string CsvFileName = "performances.csv";
+
         static readonly string[] MonthShortNames =
         {
             "Січ", "Лют", "Бер", "Кві", "Тра", "Чер",
@@ -57,6 +61,23 @@ namespace Theater
         {
             string clean = NormalizeWhitespace(value);
             return clean.Replace(';', ',').Replace("\r", " ").Replace("\n", " ");
+        }
+
+        // Спершу подвоюємо лапки всередині, потім огортаємо в лапки за потреби
+        static string Escape(string value)
+        {
+            if (value == null)
+            {
+                return string.Empty;
+            }
+
+            bool needQuotes = value.Contains(CsvSeparator) ||
+                              value.Contains("\"") ||
+                              value.Contains("\n") ||
+                              value.Contains("\r");
+
+            string doubledQuotes = value.Replace("\"", "\"\"");
+            return needQuotes ? "\"" + doubledQuotes + "\"" : doubledQuotes;
         }
 
         static string UserRecordToLine(int i)
