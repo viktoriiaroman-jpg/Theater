@@ -72,7 +72,88 @@ namespace Theater
             return "\"" + escapedQuotes + "\"";
         }
 
-        // Експорт вистав у CSV із заголовком, роздільником у константі, явною датою й крапкою в дробових числах
+        // Розбирає рядок CSV на поля фіксованим масивом без List<T> із підтримкою подвійних лапок
+        static bool TryParseCsvLine(string line, string separator, out string[] fields)
+        {
+            fields = Array.Empty<string>();
+            if (line == null)
+            {
+                return false;
+            }
+
+            string[] temp = new string[16];
+            int count = 0;
+            StringBuilder current = new StringBuilder();
+            bool inQuotes = false;
+
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+
+                if (inQuotes)
+                {
+                    if (c == '"')
+                    {
+                        if (i + 1 < line.Length && line[i + 1] == '"')
+                        {
+                            current.Append('"');
+                            i++;
+                        }
+                        else
+                        {
+                            inQuotes = false;
+                        }
+                    }
+                    else
+                    {
+                        current.Append(c);
+                    }
+                }
+                else
+                {
+                    if (c == '"')
+                    {
+                        inQuotes = true;
+                    }
+                    else if (i + separator.Length <= line.Length &&
+                             line.Substring(i, separator.Length) == separator)
+                    {
+                        if (count >= temp.Length)
+                        {
+                            return false;
+                        }
+                        temp[count++] = current.ToString();
+                        current.Clear();
+                        i += separator.Length - 1;
+                    }
+                    else
+                    {
+                        current.Append(c);
+                    }
+                }
+            }
+
+            if (inQuotes)
+            {
+                return false;
+            }
+
+            if (count >= temp.Length)
+            {
+                return false;
+            }
+
+            temp[count++] = current.ToString();
+
+            fields = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                fields[i] = temp[i];
+            }
+
+            return true;
+        }
+
         static void ExportCsv()
         {
             string path = PathTo(CsvFileName);
@@ -121,6 +202,258 @@ namespace Theater
             {
                 Console.WriteLine($"Не вдалося записати CSV-файл: {ex.Message}");
                 Console.WriteLine("Можливо, файл зараз відкритий в Excel або іншій програмі.");
+            }
+        }
+
+        // Імпорт вистав із CSV: вибір режиму (1 — додати, 2 — замінити), валідація, звіт про відкинуті рядки й переповнення
+        static void ImportCsv()
+        {
+            string path = PathTo(CsvFileName);
+
+            Console.WriteLine("Оберіть режим імпорту:");
+            Console.WriteLine("  1 — Додати прочитані записи до наявних вистав");
+            Console.WriteLine("  2 — Замінити всі наявні вистави записами з CSV");
+            int mode = ReadInt("Ваш вибір (1 або 2): ", 1, 2);
+
+            string[] lines;
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (FileNotFoundException)
+            {
+                Console.WriteLine($"CSV-файл «{path}» не знайдено.");
+                return;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine($"Директорію для CSV-файлу «{path}» не знайдено.");
+                return;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine($"Немає прав на читання файлу «{path}».");
+                return;
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Не вдалося прочитати CSV-файл: {ex.Message}");
+                Console.WriteLine("Можливо, файл зараз відкритий в іншій програмі.");
+                return;
+            }
+
+            int[] backupIds = new int[Capacity];
+            string[] backupTitles = new string[Capacity];
+            int[] backupGenreIds = new int[Capacity];
+            string[] backupDirectors = new string[Capacity];
+            DateTime[] backupDates = new DateTime[Capacity];
+            int[] backupDurations = new int[Capacity];
+            double[] backupPrices = new double[Capacity];
+            int[] backupSold = new int[Capacity];
+            int backupCount = perfCount;
+            int backupNextId = nextPerfId;
+
+            if (mode == 2)
+            {
+                for (int i = 0; i < perfCount; i++)
+                {
+                    backupIds[i] = perfIds[i];
+                    backupTitles[i] = perfTitles[i];
+                    backupGenreIds[i] = perfGenreIds[i];
+                    backupDirectors[i] = perfDirectors[i];
+                    backupDates[i] = perfDates[i];
+                    backupDurations[i] = perfDurations[i];
+                    backupPrices[i] = perfTicketPrices[i];
+                    backupSold[i] = perfTicketsSold[i];
+                }
+
+                perfCount = 0;
+                nextPerfId = 1;
+            }
+
+            string[] rejectedDetails = new string[lines.Length + 1];
+            int rejectedCount = 0;
+            int acceptedCount = 0;
+            int overflowLeftCount = 0;
+            int readRowsCount = 0;
+
+            int maxId = 0;
+            for (int i = 0; i < perfCount; i++)
+            {
+                if (perfIds[i] > maxId)
+                {
+                    maxId = perfIds[i];
+                }
+            }
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                int lineNum = i + 1;
+                string line = lines[i];
+
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    continue;
+                }
+
+                // Пропускаємо рядок заголовка лише якщо перше поле не є цілим числом
+                if (readRowsCount == 0 && rejectedCount == 0)
+                {
+                    if (TryParseCsvLine(line, CsvSeparator, out string[] headerProbe) && headerProbe.Length > 0)
+                    {
+                        string firstCell = NormalizeWhitespace(headerProbe[0]);
+                        if (!int.TryParse(firstCell, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+                        {
+                            continue;
+                        }
+                    }
+                }
+
+                readRowsCount++;
+
+                if (perfCount >= Capacity)
+                {
+                    overflowLeftCount++;
+                    rejectedDetails[rejectedCount++] = $"рядок {lineNum}: перевищено місткість сховища ({Capacity})";
+                    continue;
+                }
+
+                if (!TryParseCsvLine(line, CsvSeparator, out string[] parts))
+                {
+                    rejectedDetails[rejectedCount++] = $"рядок {lineNum}: некоректні лапки або структура CSV";
+                    continue;
+                }
+
+                if (parts.Length != 8)
+                {
+                    rejectedDetails[rejectedCount++] = $"рядок {lineNum}: полів {parts.Length} замість 8";
+                    continue;
+                }
+
+                string idText = NormalizeWhitespace(parts[0]);
+                if (!int.TryParse(idText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) || id <= 0)
+                {
+                    rejectedDetails[rejectedCount++] = $"рядок {lineNum}: «{idText}» не є коректним номером";
+                    continue;
+                }
+
+                string title = NormalizeWhitespace(parts[1]);
+                if (!IsMeaningfulText(title, minLength: 2, allowDigits: true))
+                {
+                    rejectedDetails[rejectedCount++] = $"рядок {lineNum}: некоректна назва вистави «{title}»";
+                    continue;
+                }
+
+                string genreText = NormalizeWhitespace(parts[2]);
+                if (!int.TryParse(genreText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int genreId) || genreId <= 0)
+                {
+                    rejectedDetails[rejectedCount++] = $"рядок {lineNum}: «{genreText}» не є коректним кодом жанру";
+                    continue;
+                }
+
+                string director = NormalizeWhitespace(parts[3]);
+                if (!IsMeaningfulText(director, minLength: 2, allowDigits: false))
+                {
+                    rejectedDetails[rejectedCount++] = $"рядок {lineNum}: некоректне ПІБ режисера «{director}»";
+                    continue;
+                }
+
+                string dateText = NormalizeWhitespace(parts[4]);
+                if (!DateTime.TryParseExact(
+                    dateText,
+                    "dd.MM.yyyy HH:mm",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out DateTime dateValue))
+                {
+                    rejectedDetails[rejectedCount++] = $"рядок {lineNum}: дата «{dateText}» не відповідає формату дд.мм.рррр гг:хх або не існує";
+                    continue;
+                }
+
+                string durationText = NormalizeWhitespace(parts[5]);
+                if (!int.TryParse(durationText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int duration) || duration < 30 || duration > 360)
+                {
+                    rejectedDetails[rejectedCount++] = $"рядок {lineNum}: тривалість «{durationText}» поза діапазоном [30..360]";
+                    continue;
+                }
+
+                string priceText = NormalizeWhitespace(parts[6]);
+                if (!double.TryParse(priceText, NumberStyles.Float, CultureInfo.InvariantCulture, out double price) || double.IsNaN(price) || double.IsInfinity(price) || price < 50 || price > 10000)
+                {
+                    rejectedDetails[rejectedCount++] = $"рядок {lineNum}: ціна «{priceText}» некоректна або поза діапазоном [50..10000]";
+                    continue;
+                }
+
+                string soldText = NormalizeWhitespace(parts[7]);
+                if (!int.TryParse(soldText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int sold) || sold < 0 || sold > 2000)
+                {
+                    rejectedDetails[rejectedCount++] = $"рядок {lineNum}: кількість квитків «{soldText}» поза діапазоном [0..2000]";
+                    continue;
+                }
+
+                int finalId = id;
+                if (mode == 1 && FindIndexByPerfId(finalId) >= 0)
+                {
+                    finalId = maxId + 1;
+                }
+
+                perfIds[perfCount] = finalId;
+                perfTitles[perfCount] = title;
+                perfGenreIds[perfCount] = genreId;
+                perfDirectors[perfCount] = director;
+                perfDates[perfCount] = dateValue;
+                perfDurations[perfCount] = duration;
+                perfTicketPrices[perfCount] = price;
+                perfTicketsSold[perfCount] = sold;
+
+                perfCount++;
+                acceptedCount++;
+
+                if (finalId > maxId)
+                {
+                    maxId = finalId;
+                }
+            }
+
+            if (mode == 2 && acceptedCount == 0 && readRowsCount > 0)
+            {
+                for (int i = 0; i < backupCount; i++)
+                {
+                    perfIds[i] = backupIds[i];
+                    perfTitles[i] = backupTitles[i];
+                    perfGenreIds[i] = backupGenreIds[i];
+                    perfDirectors[i] = backupDirectors[i];
+                    perfDates[i] = backupDates[i];
+                    perfDurations[i] = backupDurations[i];
+                    perfTicketPrices[i] = backupPrices[i];
+                    perfTicketsSold[i] = backupSold[i];
+                }
+                perfCount = backupCount;
+                nextPerfId = backupNextId;
+            }
+            else
+            {
+                nextPerfId = maxId + 1;
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("=== Звіт про імпорт CSV ===");
+            Console.WriteLine($"Прочитано рядків даних: {readRowsCount}");
+            Console.WriteLine($"Прийнято:               {acceptedCount}");
+            Console.WriteLine($"Відкинуто:              {rejectedCount}");
+
+            if (overflowLeftCount > 0)
+            {
+                Console.WriteLine($"Увага: сховище вміщує максимум {Capacity} записів. Завантажено доступне; лишилося поза межами сховища рядків: {overflowLeftCount}.");
+            }
+
+            if (rejectedCount > 0)
+            {
+                Console.WriteLine("Перелік відкинутих рядків:");
+                for (int i = 0; i < rejectedCount; i++)
+                {
+                    Console.WriteLine($"  - {rejectedDetails[i]}");
+                }
             }
         }
 
@@ -1009,6 +1342,14 @@ namespace Theater
                             Pause();
                             break;
 
+                        case "27":
+                            if (EnsureAdminAccess("імпорту вистав із CSV"))
+                            {
+                                ImportCsv();
+                            }
+                            Pause();
+                            break;
+
                         case "99":
                             Console.WriteLine("Вихід з акаунта...");
                             sessionRunning = false;
@@ -1196,6 +1537,7 @@ namespace Theater
             if (admin)
             {
                 Console.WriteLine("26 — експортувати вистави у CSV [admin]");
+                Console.WriteLine("27 — імпортувати вистави з CSV (зі звітом) [admin]");
             }
             Console.WriteLine("--- Аналітика та заповнення вистав ---");
             Console.WriteLine("24 — підсумки за виставами (один прохід)");
