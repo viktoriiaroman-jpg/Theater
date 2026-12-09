@@ -72,7 +72,6 @@ namespace Theater
             return "\"" + escapedQuotes + "\"";
         }
 
-        // Розбирає рядок CSV на поля фіксованим масивом без List<T> із підтримкою подвійних лапок
         static bool TryParseCsvLine(string line, string separator, out string[] fields)
         {
             fields = Array.Empty<string>();
@@ -205,7 +204,6 @@ namespace Theater
             }
         }
 
-        // Імпорт вистав із CSV: вибір режиму (1 — додати, 2 — замінити), валідація, звіт про відкинуті рядки й переповнення
         static void ImportCsv()
         {
             string path = PathTo(CsvFileName);
@@ -296,7 +294,6 @@ namespace Theater
                     continue;
                 }
 
-                // Пропускаємо рядок заголовка лише якщо перше поле не є цілим числом
                 if (readRowsCount == 0 && rejectedCount == 0)
                 {
                     if (TryParseCsvLine(line, CsvSeparator, out string[] headerProbe) && headerProbe.Length > 0)
@@ -1527,13 +1524,13 @@ namespace Theater
                 Console.WriteLine("5  — змінити виставу за номером [admin]");
                 Console.WriteLine("6  — видалити виставу за номером [admin]");
             }
-            Console.WriteLine("--- Робота з текстовими файлами (ЛР №15) ---");
+            Console.WriteLine("--- Робота з текстовими файлами ---");
             if (admin)
             {
                 Console.WriteLine("7  — зберегти у файл [admin]");
                 Console.WriteLine("8  — завантажити з файлу [admin]");
             }
-            Console.WriteLine("--- Експорт та імпорт CSV (ЛР №16) ---");
+            Console.WriteLine("--- Експорт та імпорт CSV ---");
             if (admin)
             {
                 Console.WriteLine("26 — експортувати вистави у CSV [admin]");
