@@ -42,7 +42,6 @@ namespace Theater
         const string GenresFileName = "theater_genres.txt";
         const string PerformancesFileName = "theater_performances.txt";
 
-        // Роздільник CSV та ім'я файлу (ЛР №16)
         const string CsvSeparator = ";";
         const string CsvFileName = "performances.csv";
 
@@ -51,6 +50,79 @@ namespace Theater
             "Січ", "Лют", "Бер", "Кві", "Тра", "Чер",
             "Лип", "Сер", "Вер", "Жов", "Лис", "Гру"
         };
+
+        static string Escape(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return string.Empty;
+            }
+
+            string escapedQuotes = value.Replace("\"", "\"\"");
+            bool needsQuotes = escapedQuotes.Contains(CsvSeparator) ||
+                               escapedQuotes.Contains("\"") ||
+                               escapedQuotes.Contains("\n") ||
+                               escapedQuotes.Contains("\r");
+
+            if (!needsQuotes)
+            {
+                return escapedQuotes;
+            }
+
+            return "\"" + escapedQuotes + "\"";
+        }
+
+        // Експорт вистав у CSV із заголовком, роздільником у константі, явною датою й крапкою в дробових числах
+        static void ExportCsv()
+        {
+            string path = PathTo(CsvFileName);
+            string[] lines = new string[perfCount + 1];
+
+            lines[0] = string.Join(
+                CsvSeparator,
+                "Номер",
+                "Назва",
+                "КодЖанру",
+                "Режисер",
+                "ДатаЧас",
+                "Тривалість",
+                "Ціна",
+                "Продано");
+
+            for (int i = 0; i < perfCount; i++)
+            {
+                lines[i + 1] = string.Join(
+                    CsvSeparator,
+                    perfIds[i].ToString(CultureInfo.InvariantCulture),
+                    Escape(perfTitles[i]),
+                    perfGenreIds[i].ToString(CultureInfo.InvariantCulture),
+                    Escape(perfDirectors[i]),
+                    perfDates[i].ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture),
+                    perfDurations[i].ToString(CultureInfo.InvariantCulture),
+                    perfTicketPrices[i].ToString("F2", CultureInfo.InvariantCulture),
+                    perfTicketsSold[i].ToString(CultureInfo.InvariantCulture));
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Експорт у CSV завершено. Вивантажено записів: {perfCount}");
+                Console.WriteLine($"Файл: {path}");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine($"Немає прав на запис у файл «{path}».");
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine($"Директорію для файлу «{path}» не знайдено.");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Не вдалося записати CSV-файл: {ex.Message}");
+                Console.WriteLine("Можливо, файл зараз відкритий в Excel або іншій програмі.");
+            }
+        }
 
         static string PathTo(string name)
         {
@@ -61,23 +133,6 @@ namespace Theater
         {
             string clean = NormalizeWhitespace(value);
             return clean.Replace(';', ',').Replace("\r", " ").Replace("\n", " ");
-        }
-
-        // Спершу подвоюємо лапки всередині, потім огортаємо в лапки за потреби
-        static string Escape(string value)
-        {
-            if (value == null)
-            {
-                return string.Empty;
-            }
-
-            bool needQuotes = value.Contains(CsvSeparator) ||
-                              value.Contains("\"") ||
-                              value.Contains("\n") ||
-                              value.Contains("\r");
-
-            string doubledQuotes = value.Replace("\"", "\"\"");
-            return needQuotes ? "\"" + doubledQuotes + "\"" : doubledQuotes;
         }
 
         static string UserRecordToLine(int i)
@@ -946,6 +1001,14 @@ namespace Theater
                             Pause();
                             break;
 
+                        case "26":
+                            if (EnsureAdminAccess("експорту вистав у CSV"))
+                            {
+                                ExportCsv();
+                            }
+                            Pause();
+                            break;
+
                         case "99":
                             Console.WriteLine("Вихід з акаунта...");
                             sessionRunning = false;
@@ -1128,6 +1191,11 @@ namespace Theater
             {
                 Console.WriteLine("7  — зберегти у файл [admin]");
                 Console.WriteLine("8  — завантажити з файлу [admin]");
+            }
+            Console.WriteLine("--- Експорт та імпорт CSV (ЛР №16) ---");
+            if (admin)
+            {
+                Console.WriteLine("26 — експортувати вистави у CSV [admin]");
             }
             Console.WriteLine("--- Аналітика та заповнення вистав ---");
             Console.WriteLine("24 — підсумки за виставами (один прохід)");
