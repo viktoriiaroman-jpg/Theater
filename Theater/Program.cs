@@ -18,7 +18,7 @@ namespace Theater
 
         static int currentUserIndex = -1;
 
-        const int Capacity = 100;
+        const int Capacity = 3;
         static int[] perfIds = new int[Capacity];
         static string[] perfTitles = new string[Capacity];
         static int[] perfGenreIds = new int[Capacity];
