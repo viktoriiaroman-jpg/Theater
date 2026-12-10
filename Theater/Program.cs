@@ -2630,6 +2630,7 @@ namespace Theater
             Console.WriteLine("Тема проєкту: 24. Театр");
             Console.WriteLine("Сутності: Користувач, Вистава, Жанр (довідник).");
             Console.WriteLine("Підсумкова величина: найкасовіші вистави сезону.");
+            Console.WriteLine($"Ліміти сховищ (масиви фіксованої довжини): Вистави = {Capacity}, Жанри = {GenreCapacity}, Користувачі = {UserCapacity}.");
             Console.WriteLine("\nТретя сутність «Користувач» (паралельні масиви фіксованої довжини):");
             Console.WriteLine("- int код, string логін, int хеш_пароля, string роль (admin/user), bool активний");
             Console.WriteLine("- Пароль зберігається у вигляді числового відбитка (hash = hash * 31 + (int)c).");
