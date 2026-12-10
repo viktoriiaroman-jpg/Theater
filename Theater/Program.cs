@@ -18,7 +18,7 @@ namespace Theater
 
         static int currentUserIndex = -1;
 
-        const int Capacity = 3;
+        const int Capacity = 100;
         static int[] perfIds = new int[Capacity];
         static string[] perfTitles = new string[Capacity];
         static int[] perfGenreIds = new int[Capacity];
@@ -1574,7 +1574,7 @@ namespace Theater
             if (admin)
             {
                 Console.WriteLine("26 — експортувати вистави у CSV [admin]");
-                Console.WriteLine("27 — імпортувати вистави з CSV (зі звітом) [admin]");
+                Console.WriteLine("27 — імпортувати вистави з CSV [admin]");
             }
             Console.WriteLine("--- Аналітика та заповнення вистав ---");
             Console.WriteLine("24 — підсумки за виставами (один прохід)");
