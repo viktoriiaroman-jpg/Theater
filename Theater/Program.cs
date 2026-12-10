@@ -51,6 +51,35 @@ namespace Theater
             "Лип", "Сер", "Вер", "Жов", "Лис", "Гру"
         };
 
+        static double AnalyzePriceLoop(double[] prices, int count, out double maxPrice, out int maxIndex)
+        {
+            double sum = 0.0;
+            maxPrice = 0.0;
+            maxIndex = -1;
+
+            if (count <= 0 || prices == null)
+            {
+                return 0.0;
+            }
+
+            maxPrice = prices[0];
+            maxIndex = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                double currentPrice = prices[i];
+                sum += currentPrice;
+
+                if (currentPrice > maxPrice)
+                {
+                    maxPrice = currentPrice;
+                    maxIndex = i;
+                }
+            }
+
+            return sum / count;
+        }
+
         static string Escape(string value)
         {
             if (string.IsNullOrEmpty(value))
@@ -155,6 +184,11 @@ namespace Theater
 
         static void ExportCsv()
         {
+            if (perfCount == 0)
+            {
+                Console.WriteLine("Увага: сховище вистав порожнє. Буде створено CSV лише із заголовком (0 записів даних).");
+            }
+
             string path = PathTo(CsvFileName);
             string[] lines = new string[perfCount + 1];
 
@@ -237,6 +271,12 @@ namespace Theater
             {
                 Console.WriteLine($"Не вдалося прочитати CSV-файл: {ex.Message}");
                 Console.WriteLine("Можливо, файл зараз відкритий в іншій програмі.");
+                return;
+            }
+
+            if (lines.Length == 0)
+            {
+                Console.WriteLine("CSV-файл порожній (0 рядків). Імпорт не виконано.");
                 return;
             }
 
@@ -790,7 +830,7 @@ namespace Theater
                     continue;
                 }
 
-                if (!double.TryParse(parts[6], NumberStyles.Float, CultureInfo.InvariantCulture, out double price) || price < 50 || price > 10000)
+                if (!double.TryParse(parts[6], NumberStyles.Float, CultureInfo.InvariantCulture, out double price) || double.IsNaN(price) || double.IsInfinity(price) || price < 50 || price > 10000)
                 {
                     skippedLines++;
                     continue;
@@ -1489,13 +1529,13 @@ namespace Theater
                 return false;
             }
 
-            if (double.TryParse(cleaned, NumberStyles.Float, CultureInfo.CurrentCulture, out value))
+            if (double.TryParse(cleaned, NumberStyles.Float, CultureInfo.CurrentCulture, out value) && !double.IsNaN(value) && !double.IsInfinity(value))
             {
                 return true;
             }
 
             string swapped = cleaned.Replace(',', '.');
-            if (double.TryParse(swapped, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+            if (double.TryParse(swapped, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && !double.IsNaN(value) && !double.IsInfinity(value))
             {
                 return true;
             }
@@ -2097,6 +2137,16 @@ namespace Theater
                 perfTicketsSold[i] = perfTicketsSold[i + 1];
             }
 
+            int lastIdx = perfCount - 1;
+            perfIds[lastIdx] = 0;
+            perfTitles[lastIdx] = string.Empty;
+            perfGenreIds[lastIdx] = 0;
+            perfDirectors[lastIdx] = string.Empty;
+            perfDates[lastIdx] = DateTime.MinValue;
+            perfDurations[lastIdx] = 0;
+            perfTicketPrices[lastIdx] = 0;
+            perfTicketsSold[lastIdx] = 0;
+
             perfCount--;
             Console.WriteLine($"Виставу №{id} видалено. Залишилось вистав: {perfCount}.");
         }
@@ -2119,7 +2169,7 @@ namespace Theater
             totalBoxOffice = 0;
             averagePrice = 0;
 
-            if (perfCount == 0)
+            if (perfCount <= 0)
             {
                 maxPrice = 0;
                 maxPricePerfId = -1;
@@ -2179,7 +2229,7 @@ namespace Theater
                 }
             }
 
-            averagePrice = priceSum / perfCount;
+            averagePrice = perfCount > 0 ? priceSum / perfCount : 0;
         }
 
         static void ShowPerformanceSummary()
@@ -2248,7 +2298,7 @@ namespace Theater
 
         static void AddPerformance()
         {
-            if (perfCount == Capacity)
+            if (perfCount >= Capacity)
             {
                 Console.WriteLine("Сховище вистав заповнене. Додавання неможливе.");
                 return;
@@ -2312,7 +2362,7 @@ namespace Theater
 
         static double CalculateMaxBoxOffice(double[] prices, int[] sold, int count)
         {
-            if (count == 0)
+            if (count <= 0)
             {
                 return 0;
             }
@@ -2349,7 +2399,7 @@ namespace Theater
             int added = 0;
             for (int i = 0; i < sampleTitles.Length; i++)
             {
-                if (perfCount == Capacity)
+                if (perfCount >= Capacity)
                 {
                     Console.WriteLine("Сховище заповнилося під час автозаповнення.");
                     break;
@@ -2590,8 +2640,8 @@ namespace Theater
                 return;
             }
 
-            CalculateStatistics(values, count, out double totalSum, out double avgPrice);
-            FindMaxPrice(values, count, out double maxPrice, out int maxIdx);
+            double avgPrice = AnalyzePriceLoop(values, count, out double maxPrice, out int maxIdx);
+            CalculateStatistics(values, count, out double totalSum, out _);
 
             Console.WriteLine("=== Статистика вартості квитків ===");
             Console.WriteLine($"Кількість квитків:   {count}");
